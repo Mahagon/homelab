@@ -29,6 +29,10 @@ spec:
       # Remove finished Jobs (and their pods) after a day so a stale failed Job
       # doesn't keep KubeJobFailed firing long after later runs succeeded.
       ttlSecondsAfterFinished: 86400
+      # Fail a run that hasn't finished (or been scheduled) within 12h, so a
+      # stuck Pending pod raises KubeJobFailed instead of blocking every later
+      # run under concurrencyPolicy: Forbid. The longest real run took 8h.
+      activeDeadlineSeconds: 43200
       template:
         spec:
           restartPolicy: Never
@@ -208,6 +212,10 @@ spec:
       # Remove finished Jobs (and their pods) after a day so a stale failed Job
       # doesn't keep KubeJobFailed firing long after later runs succeeded.
       ttlSecondsAfterFinished: 86400
+      # Fail a run that hasn't finished (or been scheduled) within 12h, so a
+      # stuck Pending pod raises KubeJobFailed instead of blocking every later
+      # run under concurrencyPolicy: Forbid. The longest real run took 8h.
+      activeDeadlineSeconds: 43200
       template:
         spec:
           restartPolicy: Never
