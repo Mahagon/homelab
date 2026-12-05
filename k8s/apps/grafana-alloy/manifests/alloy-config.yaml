@@ -30,8 +30,11 @@ data:
 
     otelcol.processor.memory_limiter "traces" {
       check_interval = "1s"
-      limit          = "150MiB"
-      spike_limit    = "30MiB"
+      // The limit covers the whole Alloy heap, not just traces. Baseline use
+      // sits around 160MiB, so a lower limit forces a GC every check and
+      // burns several cores.
+      limit          = "400MiB"
+      spike_limit    = "80MiB"
 
       output {
         traces = [otelcol.processor.batch.traces.input]
