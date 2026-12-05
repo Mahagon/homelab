@@ -7,5 +7,12 @@ spec:
     apiVersion: apps/v1
     kind: DaemonSet
     name: grafana-alloy
+  resourcePolicy:
+    containerPolicies:
+      - containerName: alloy
+        maxAllowed:
+          # Uncapped, a GC loop pushed the request to 2822m and starved the
+          # CronJobs. No CPU limit is set, so Alloy can still burst.
+          cpu: 500m
   updatePolicy:
     updateMode: InPlaceOrRecreate
