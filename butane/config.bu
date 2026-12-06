@@ -233,6 +233,14 @@ storage:
           curl -sfL https://get.k3s.io | \
             INSTALL_K3S_VERSION="${LATEST}" INSTALL_K3S_SKIP_SELINUX_RPM=true sh -
 
+          # With SKIP_SELINUX_RPM the installer also skips its chcon step, so
+          # the binary keeps the tmp_t label from its download dir and systemd
+          # may not execute it. Restore the policy label (container_runtime_exec_t).
+          restorecon -v /usr/local/bin/k3s
+          if ! systemctl is-active --quiet k3s; then
+            systemctl restart k3s
+          fi
+
           if ! systemctl is-active --quiet k3s; then
             echo "k3s-update: k3s is not active after upgrade"
             exit 1
