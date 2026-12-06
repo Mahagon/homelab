@@ -176,6 +176,23 @@ data:
                 findings([manifest]),
             )
 
+    def test_embedded_home_assistant_tags_are_tolerated(self):
+        """Read embedded Home Assistant YAML that uses its custom tags."""
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = pathlib.Path(directory) / "manifest.yaml"
+            manifest.write_text(
+                """kind: ConfigMap
+metadata: {name: ha}
+data:
+  package.yaml: |
+    modbus:
+      - host: !secret modbus_host
+        sensors: !include_dir_named sensors
+""",
+                encoding="utf-8",
+            )
+            self.assertEqual([], findings([manifest]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -27,6 +27,24 @@ HOST_NAMESPACE_FIELDS = ("hostNetwork", "hostPID", "hostIPC")
 ALLOWED_ADDED_CAPABILITIES = {"NET_BIND_SERVICE"}
 
 
+class EmbeddedConfigLoader(yaml.SafeLoader):
+    """Safe loader that reads application tags such as Home Assistant's !secret."""
+
+
+def _construct_application_tag(
+    loader: yaml.SafeLoader, _suffix: str, node: yaml.Node
+) -> object:
+    """Load a locally tagged node as its plain value; the tag means nothing here."""
+    if isinstance(node, yaml.ScalarNode):
+        return loader.construct_scalar(node)
+    if isinstance(node, yaml.SequenceNode):
+        return loader.construct_sequence(node)
+    return loader.construct_mapping(cast(yaml.MappingNode, node))
+
+
+EmbeddedConfigLoader.add_multi_constructor("!", _construct_application_tag)
+
+
 def as_mapping(value: object) -> YamlMap:
     """Return a string-keyed YAML mapping or an empty mapping."""
     if not isinstance(value, dict):
@@ -74,7 +92,10 @@ def documents(path: pathlib.Path) -> Iterable[tuple[YamlMap, str]]:
             for key, value in data.items():
                 if not isinstance(value, str) or not key.endswith((".yaml", ".yml")):
                     continue
-                loaded_embedded = cast(Iterable[object], yaml.safe_load_all(value))
+                loaded_embedded = cast(
+                    Iterable[object],
+                    yaml.load_all(value, Loader=EmbeddedConfigLoader),
+                )
                 for embedded_index, loaded_document in enumerate(
                     loaded_embedded, start=1
                 ):
