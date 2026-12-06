@@ -9,7 +9,8 @@ continues to control them directly.
 [`manifests/frontend.yaml`](manifests/frontend.yaml) adds the
 `/config/integrations/frontend.yaml` package and the `Zuhause` YAML dashboard
 (`/dashboard-zuhause`; views Übersicht, Räume, Energie, System). The package
-sets the HACS Catppuccin theme as the server default on every start (Latte in
+sets the Catppuccin theme (installed through Home Assistant's built-in
+Marketplace) as the server default on every start (Latte in
 light mode, Mocha in dark mode). A theme picked in a browser's profile
 overrides that default, so set it back to the backend-selected theme there.
 
