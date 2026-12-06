@@ -447,10 +447,11 @@ zone has been reviewed and a long-lived HTTPS commitment is intended.
 
 ### Zone-wide DNS and TLS controls
 
-The same root enables Cloudflare DNSSEC signing, requires TLS 1.2 or newer, and
-offers TLS 1.3. Unlike the hostname-scoped WAF, cache, and header rules, the TLS
-settings affect every proxied hostname under `<your-domain>`. Review all such
-services before applying a change from TLS 1.0 or 1.1.
+The same root enables Cloudflare DNSSEC signing and requires TLS 1.3. Unlike
+the hostname-scoped WAF, cache, and header rules, the TLS settings affect every
+proxied hostname under `<your-domain>`. Amazon does not document which TLS
+version its account-linking token calls use; if Alexa linking or token refresh
+starts failing, set `min_tls_version` back to `1.2` first.
 
 Enabling DNSSEC in Cloudflare is only the first half of deployment. After the
 apply, retrieve the generated public DS record:

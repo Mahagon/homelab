@@ -212,8 +212,8 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = cloudflare_zone_setting.minimum_tls_version.value == "1.2" && cloudflare_zone_setting.tls_1_3.value == "on"
-    error_message = "The Cloudflare zone must require TLS 1.2 or newer and offer TLS 1.3."
+    condition     = cloudflare_zone_setting.minimum_tls_version.value == "1.3" && cloudflare_zone_setting.tls_1_3.value == "on"
+    error_message = "The Cloudflare zone must require TLS 1.3."
   }
 
   assert {
