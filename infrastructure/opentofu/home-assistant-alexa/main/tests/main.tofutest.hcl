@@ -242,6 +242,11 @@ run "backup_alerts_are_defined" {
   command = plan
 
   assert {
+    condition     = cloudflare_ct_alerting.zone.enabled && cloudflare_ct_alerting.zone.zone_id == var.cloudflare_zone_id && cloudflare_ct_alerting.zone.emails == tolist([var.budget_email])
+    error_message = "Certificate Transparency alerts must be enabled for the zone and email the configured address."
+  }
+
+  assert {
     condition     = length(grafana_rule_group.backup.rule) == 4 && alltrue([for r in grafana_rule_group.backup.rule : r.condition == "C" && length(r.data) == 3])
     error_message = "The backup alert group must contain the four rules, each with query, reduce and threshold stages."
   }

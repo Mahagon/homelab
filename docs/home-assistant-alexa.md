@@ -161,6 +161,7 @@ it to this account and zone with only:
 - Account Rulesets: Read and Write.
 - Account Filter Lists: Read and Write.
 - Notifications: Read and Write (tunnel health, HTTP DDoS, and Universal SSL email alerts).
+- SSL and Certificates: Read and Write for `<your-domain>` (Certificate Transparency alerts).
 
 The GitHub role uses OIDC and accepts only the exact subject
 `repo:Mahagon/homelab:environment:aws-production`. It cannot be assumed by a
@@ -482,11 +483,10 @@ Never disable Cloudflare DNSSEC while the registrar still publishes the DS
 record; that would make the entire domain fail validation. Remove the registrar
 DS record first and wait for its TTL before disabling DNSSEC during a rollback.
 
-Certificate Transparency Monitoring has no suitable resource in the pinned
-Cloudflare provider. Enable it once under **SSL/TLS > Edge Certificates >
-Certificate Transparency Monitoring** and add the operational email address.
+Certificate Transparency Monitoring is managed by `cloudflare_ct_alerting` and
+emails the operational address for every newly logged certificate of the zone.
 
-Continuous script monitoring (Page Shield) likewise has no resource in the pinned
+Continuous script monitoring (Page Shield) has no resource in the pinned
 provider. Enable it once under **Security > Settings > Client-side security**.
 
 ## 8. Preserve fast and resilient LAN access

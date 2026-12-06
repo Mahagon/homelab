@@ -45,3 +45,12 @@ resource "cloudflare_notification_policy" "universal_ssl" {
     email = [{ id = var.budget_email }]
   }
 }
+
+# Certificate Transparency alerts report every publicly logged certificate for
+# the zone, so a certificate issued outside Cloudflare and cert-manager shows up.
+# Managing it here keeps the zone setting under drift detection.
+resource "cloudflare_ct_alerting" "zone" {
+  zone_id = var.cloudflare_zone_id
+  enabled = true
+  emails  = [var.budget_email]
+}
