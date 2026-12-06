@@ -37,8 +37,14 @@ curl -sfL https://get.k3s.io | \
  sh -
 ```
 
-If `systemctl is-active k3s` does not report `active` afterwards, run
-`sudo systemctl start k3s`.
+That flag also skips the installer's `chcon` step, so the new binary keeps
+the `tmp_t` label from its download directory and SELinux blocks systemd from
+running it. Restore the label, then start K3s if it is not active:
+
+```shell
+sudo restorecon -v /usr/local/bin/k3s
+systemctl is-active --quiet k3s || sudo systemctl restart k3s
+```
 
 ## Verify
 
