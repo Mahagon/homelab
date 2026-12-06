@@ -281,8 +281,8 @@ run "skill_and_dns_are_restricted" {
   }
 
   assert {
-    condition     = cloudflare_dns_record.jellyfin[0].proxied && cloudflare_dns_record.jellyfin[0].type == "CNAME" && cloudflare_dns_record.jellyfin[0].name == "jellyfin-remote"
-    error_message = "Jellyfin DNS must be a proxied CNAME."
+    condition     = local.publish_jellyfin_remote ? (cloudflare_dns_record.jellyfin[0].proxied && cloudflare_dns_record.jellyfin[0].type == "CNAME" && cloudflare_dns_record.jellyfin[0].name == "jellyfin-remote") : length(cloudflare_dns_record.jellyfin) == 0
+    error_message = "Jellyfin DNS must be a proxied CNAME while remote access is enabled, and absent otherwise."
   }
 }
 

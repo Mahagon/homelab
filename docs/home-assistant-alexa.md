@@ -16,7 +16,10 @@ and the `publish_dns` switch described here; its differences are called out in
 the relevant sections.
 
 It also publishes Jellyfin at `jellyfin-remote.<your-domain>` for phones away
-from home. `jellyfin.<your-domain>` stays LAN-only: ExternalDNS publishes the
+from home. That remote access is currently switched off: the Jellyfin
+NetworkPolicy no longer admits cloudflared and `publish_jellyfin_remote` in
+`main/main.tf` withholds the DNS record. `jellyfin.<your-domain>` stays
+LAN-only: ExternalDNS publishes the
 node's private address and Traefik serves it with the Let's Encrypt
 certificate, so home streaming never leaves the LAN. Cloudflare's Free-plan
 terms do not permit serving video through the CDN; this is an accepted risk,
