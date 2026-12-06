@@ -192,8 +192,8 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = cloudflare_ruleset.home_assistant_response_headers.phase == "http_response_headers_transform" && cloudflare_ruleset.home_assistant_response_headers.rules[0].action_parameters.headers["strict-transport-security"].value == "max-age=2592000"
-    error_message = "Home Assistant responses must receive the conservative 30-day HSTS policy."
+    condition     = cloudflare_ruleset.home_assistant_response_headers.phase == "http_response_headers_transform" && cloudflare_ruleset.home_assistant_response_headers.rules[0].action_parameters.headers["strict-transport-security"].value == "max-age=31536000"
+    error_message = "Home Assistant responses must receive the one-year HSTS policy."
   }
 
   assert {
@@ -202,12 +202,12 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = length(cloudflare_ruleset.home_assistant_response_headers.rules) == 3 && cloudflare_ruleset.home_assistant_response_headers.rules[1].expression == "(http.host eq \"vault.example.invalid\")" && cloudflare_ruleset.home_assistant_response_headers.rules[1].action_parameters.headers["strict-transport-security"].value == "max-age=2592000" && cloudflare_ruleset.home_assistant_response_headers.rules[1].action_parameters.headers["x-content-type-options"].value == "nosniff"
+    condition     = length(cloudflare_ruleset.home_assistant_response_headers.rules) == 3 && cloudflare_ruleset.home_assistant_response_headers.rules[1].expression == "(http.host eq \"vault.example.invalid\")" && cloudflare_ruleset.home_assistant_response_headers.rules[1].action_parameters.headers["strict-transport-security"].value == "max-age=31536000" && cloudflare_ruleset.home_assistant_response_headers.rules[1].action_parameters.headers["x-content-type-options"].value == "nosniff"
     error_message = "Vaultwarden responses must receive the same conservative HSTS and nosniff headers."
   }
 
   assert {
-    condition     = cloudflare_ruleset.home_assistant_response_headers.rules[2].expression == "(http.host eq \"jellyfin-remote.example.invalid\")" && cloudflare_ruleset.home_assistant_response_headers.rules[2].action_parameters.headers["strict-transport-security"].value == "max-age=2592000" && cloudflare_ruleset.home_assistant_response_headers.rules[2].action_parameters.headers["x-content-type-options"].value == "nosniff"
+    condition     = cloudflare_ruleset.home_assistant_response_headers.rules[2].expression == "(http.host eq \"jellyfin-remote.example.invalid\")" && cloudflare_ruleset.home_assistant_response_headers.rules[2].action_parameters.headers["strict-transport-security"].value == "max-age=31536000" && cloudflare_ruleset.home_assistant_response_headers.rules[2].action_parameters.headers["x-content-type-options"].value == "nosniff"
     error_message = "Jellyfin responses must receive the same conservative HSTS and nosniff headers."
   }
 

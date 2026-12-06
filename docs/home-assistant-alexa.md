@@ -387,7 +387,7 @@ rate-limit, cache-settings, and response-header phases. It configures:
   path, or Jellyfin's `/Users/AuthenticateByName` path from one IP in 10
   seconds causes a 10-second block;
 - an explicit cache bypass for every response from each tunnel hostname; and
-- a 30-day hostname-scoped HSTS header without `includeSubDomains` or preload,
+- a one-year hostname-scoped HSTS header without `includeSubDomains` or preload,
   plus `X-Content-Type-Options: nosniff`.
 
 The Free plan does not make `Host` available in rate-limit expressions. The
@@ -440,7 +440,7 @@ curl --silent --dump-header - --output /dev/null \
   https://homeassistant.<your-domain>/
 ```
 
-The response must contain `Strict-Transport-Security: max-age=2592000`,
+The response must contain `Strict-Transport-Security: max-age=31536000`,
 `X-Content-Type-Options: nosniff`, and a `CF-Cache-Status` value other than
 `HIT`. Do not add `includeSubDomains` or preload until every hostname in the
 zone has been reviewed and a long-lived HTTPS commitment is intended.
