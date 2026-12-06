@@ -16,7 +16,10 @@ and the `publish_dns` switch described here; its differences are called out in
 the relevant sections.
 
 It also publishes Jellyfin at `jellyfin-remote.<your-domain>` for phones away
-from home. `jellyfin.<your-domain>` stays LAN-only: ExternalDNS publishes the
+from home. That remote access is currently switched off: the Jellyfin
+NetworkPolicy no longer admits cloudflared and `publish_jellyfin_remote` in
+`main/main.tf` withholds the DNS record. `jellyfin.<your-domain>` stays
+LAN-only: ExternalDNS publishes the
 node's private address and Traefik serves it with the Let's Encrypt
 certificate, so home streaming never leaves the LAN. Cloudflare's Free-plan
 terms do not permit serving video through the CDN; this is an accepted risk,
@@ -154,10 +157,11 @@ it to this account and zone with only:
 - Cache Settings: Read and Write for `<your-domain>`.
 - Zone Transform Rules: Read and Write for `<your-domain>`.
 - Zone Settings: Read and Write for `<your-domain>`.
-- Bot Management: Read and Write for `<your-domain>` (AI Labyrinth; Bot Fight Mode is kept off because it challenges the Alexa Lambda).
+- Bot Management: Read and Write for `<your-domain>` (AI Labyrinth and Block AI bots; Bot Fight Mode is kept off because it challenges the Alexa Lambda).
 - Account Rulesets: Read and Write.
 - Account Filter Lists: Read and Write.
-- Notifications: Read and Write (tunnel health, HTTP DDoS, and Universal SSL email alerts).
+- Notifications: Read and Write (tunnel health, tunnel created/deleted, HTTP DDoS, and Universal SSL email alerts).
+- SSL and Certificates: Read and Write for `<your-domain>` (Certificate Transparency alerts).
 
 The GitHub role uses OIDC and accepts only the exact subject
 `repo:Mahagon/homelab:environment:aws-production`. It cannot be assumed by a
@@ -383,7 +387,7 @@ rate-limit, cache-settings, and response-header phases. It configures:
   path, or Jellyfin's `/Users/AuthenticateByName` path from one IP in 10
   seconds causes a 10-second block;
 - an explicit cache bypass for every response from each tunnel hostname; and
-- a 30-day hostname-scoped HSTS header without `includeSubDomains` or preload,
+- a one-year hostname-scoped HSTS header without `includeSubDomains` or preload,
   plus `X-Content-Type-Options: nosniff`.
 
 The Free plan does not make `Host` available in rate-limit expressions. The
@@ -436,17 +440,18 @@ curl --silent --dump-header - --output /dev/null \
   https://homeassistant.<your-domain>/
 ```
 
-The response must contain `Strict-Transport-Security: max-age=2592000`,
+The response must contain `Strict-Transport-Security: max-age=31536000`,
 `X-Content-Type-Options: nosniff`, and a `CF-Cache-Status` value other than
 `HIT`. Do not add `includeSubDomains` or preload until every hostname in the
 zone has been reviewed and a long-lived HTTPS commitment is intended.
 
 ### Zone-wide DNS and TLS controls
 
-The same root enables Cloudflare DNSSEC signing, requires TLS 1.2 or newer, and
-offers TLS 1.3. Unlike the hostname-scoped WAF, cache, and header rules, the TLS
-settings affect every proxied hostname under `<your-domain>`. Review all such
-services before applying a change from TLS 1.0 or 1.1.
+The same root enables Cloudflare DNSSEC signing and requires TLS 1.3. Unlike
+the hostname-scoped WAF, cache, and header rules, the TLS settings affect every
+proxied hostname under `<your-domain>`. Amazon does not document which TLS
+version its account-linking token calls use; if Alexa linking or token refresh
+starts failing, set `min_tls_version` back to `1.2` first.
 
 Enabling DNSSEC in Cloudflare is only the first half of deployment. After the
 apply, retrieve the generated public DS record:
@@ -479,11 +484,10 @@ Never disable Cloudflare DNSSEC while the registrar still publishes the DS
 record; that would make the entire domain fail validation. Remove the registrar
 DS record first and wait for its TTL before disabling DNSSEC during a rollback.
 
-Certificate Transparency Monitoring has no suitable resource in the pinned
-Cloudflare provider. Enable it once under **SSL/TLS > Edge Certificates >
-Certificate Transparency Monitoring** and add the operational email address.
+Certificate Transparency Monitoring is managed by `cloudflare_ct_alerting` and
+emails the operational address for every newly logged certificate of the zone.
 
-Continuous script monitoring (Page Shield) likewise has no resource in the pinned
+Continuous script monitoring (Page Shield) has no resource in the pinned
 provider. Enable it once under **Security > Settings > Client-side security**.
 
 ## 8. Preserve fast and resilient LAN access

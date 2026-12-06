@@ -34,14 +34,16 @@ spec:
 # TEMPORARILY DISABLED: public access to Jellyfin (jellyfin-remote.<domain>).
 # Without this policy, default-deny-ingress drops traffic from the Cloudflare
 # tunnel, so remote clients get a Cloudflare error. LAN access via Traefik
-# (jellyfin.<domain>) is unaffected. The tunnel route, DNS record, and WAF
-# rules in OpenTofu stay in place.
+# (jellyfin.<domain>) is unaffected. The tunnel route and WAF rules in OpenTofu
+# stay in place; the DNS record is withdrawn via `publish_jellyfin_remote` in
+# infrastructure/opentofu/home-assistant-alexa/main/main.tf.
 #
 # Don't `kubectl delete` this policy instead: ArgoCD selfHeal restores it.
 # After sync, drop already-open tunnel connections with:
 #   kubectl -n cloudflared rollout restart deploy/cloudflared
 #
-# To re-enable: uncomment the policy below (or revert this commit).
+# To re-enable: uncomment the policy below and set `publish_jellyfin_remote`
+# back to true.
 # apiVersion: networking.k8s.io/v1
 # kind: NetworkPolicy
 # metadata:

@@ -41,6 +41,8 @@ locals {
   # OpenAPI spec (including installed plugins); recheck after major upgrades.
   # Not covered: POST /Items/{id} (metadata edit) and Live TV timers, which
   # cannot be matched by path without regex.
+  hsts_header = "max-age=31536000"
+
   lower_path = "lower(http.request.uri.path)"
   jellyfin_admin_path_prefixes = [
     "/anidb", "/auth/", "/backup", "/devices", "/environment", "/episode/",
@@ -229,8 +231,9 @@ resource "cloudflare_ruleset" "home_assistant_cache" {
   ]
 }
 
-# Start HSTS with a reversible 30-day lifetime and deliberately omit
-# includeSubDomains and preload because this module owns only three zone hostnames.
+# The 30-day HSTS trial ran without problems, so the lifetime is now one year.
+# includeSubDomains and preload stay off because this module owns only three
+# zone hostnames.
 resource "cloudflare_ruleset" "home_assistant_response_headers" {
   zone_id     = var.cloudflare_zone_id
   name        = "Home Assistant security response headers"
@@ -249,7 +252,7 @@ resource "cloudflare_ruleset" "home_assistant_response_headers" {
         headers = {
           "strict-transport-security" = {
             operation = "set"
-            value     = "max-age=2592000"
+            value     = local.hsts_header
           }
           "x-content-type-options" = {
             operation = "set"
@@ -268,7 +271,7 @@ resource "cloudflare_ruleset" "home_assistant_response_headers" {
         headers = {
           "strict-transport-security" = {
             operation = "set"
-            value     = "max-age=2592000"
+            value     = local.hsts_header
           }
           "x-content-type-options" = {
             operation = "set"
@@ -287,7 +290,7 @@ resource "cloudflare_ruleset" "home_assistant_response_headers" {
         headers = {
           "strict-transport-security" = {
             operation = "set"
-            value     = "max-age=2592000"
+            value     = local.hsts_header
           }
           "x-content-type-options" = {
             operation = "set"

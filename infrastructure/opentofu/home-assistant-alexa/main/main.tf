@@ -8,6 +8,10 @@ locals {
   # jellyfin.<domain> stays LAN-only (ExternalDNS, Traefik); this is the remote twin.
   jellyfin_hostname = "jellyfin-remote.${var.home_assistant_domain}"
   jellyfin_origin   = "http://jellyfin.jellyfin.svc.cluster.local:8096"
+  # Public Jellyfin is off (k8s/apps/jellyfin/manifests/networkpolicy.yaml), so
+  # its DNS record is withdrawn rather than left answering with 502s. The tunnel
+  # route and WAF rules stay; set this and the NetworkPolicy back to re-enable.
+  publish_jellyfin_remote = false
   common_tags = merge({
     ManagedBy   = "OpenTofu"
     Project     = "home-assistant-alexa"
@@ -223,7 +227,7 @@ resource "cloudflare_dns_record" "vaultwarden" {
 }
 
 resource "cloudflare_dns_record" "jellyfin" {
-  count = var.publish_dns ? 1 : 0
+  count = var.publish_dns && local.publish_jellyfin_remote ? 1 : 0
 
   zone_id = var.cloudflare_zone_id
   name    = "jellyfin-remote"

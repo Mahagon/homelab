@@ -192,8 +192,8 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = cloudflare_ruleset.home_assistant_response_headers.phase == "http_response_headers_transform" && cloudflare_ruleset.home_assistant_response_headers.rules[0].action_parameters.headers["strict-transport-security"].value == "max-age=2592000"
-    error_message = "Home Assistant responses must receive the conservative 30-day HSTS policy."
+    condition     = cloudflare_ruleset.home_assistant_response_headers.phase == "http_response_headers_transform" && cloudflare_ruleset.home_assistant_response_headers.rules[0].action_parameters.headers["strict-transport-security"].value == "max-age=31536000"
+    error_message = "Home Assistant responses must receive the one-year HSTS policy."
   }
 
   assert {
@@ -202,18 +202,18 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = length(cloudflare_ruleset.home_assistant_response_headers.rules) == 3 && cloudflare_ruleset.home_assistant_response_headers.rules[1].expression == "(http.host eq \"vault.example.invalid\")" && cloudflare_ruleset.home_assistant_response_headers.rules[1].action_parameters.headers["strict-transport-security"].value == "max-age=2592000" && cloudflare_ruleset.home_assistant_response_headers.rules[1].action_parameters.headers["x-content-type-options"].value == "nosniff"
+    condition     = length(cloudflare_ruleset.home_assistant_response_headers.rules) == 3 && cloudflare_ruleset.home_assistant_response_headers.rules[1].expression == "(http.host eq \"vault.example.invalid\")" && cloudflare_ruleset.home_assistant_response_headers.rules[1].action_parameters.headers["strict-transport-security"].value == "max-age=31536000" && cloudflare_ruleset.home_assistant_response_headers.rules[1].action_parameters.headers["x-content-type-options"].value == "nosniff"
     error_message = "Vaultwarden responses must receive the same conservative HSTS and nosniff headers."
   }
 
   assert {
-    condition     = cloudflare_ruleset.home_assistant_response_headers.rules[2].expression == "(http.host eq \"jellyfin-remote.example.invalid\")" && cloudflare_ruleset.home_assistant_response_headers.rules[2].action_parameters.headers["strict-transport-security"].value == "max-age=2592000" && cloudflare_ruleset.home_assistant_response_headers.rules[2].action_parameters.headers["x-content-type-options"].value == "nosniff"
+    condition     = cloudflare_ruleset.home_assistant_response_headers.rules[2].expression == "(http.host eq \"jellyfin-remote.example.invalid\")" && cloudflare_ruleset.home_assistant_response_headers.rules[2].action_parameters.headers["strict-transport-security"].value == "max-age=31536000" && cloudflare_ruleset.home_assistant_response_headers.rules[2].action_parameters.headers["x-content-type-options"].value == "nosniff"
     error_message = "Jellyfin responses must receive the same conservative HSTS and nosniff headers."
   }
 
   assert {
-    condition     = cloudflare_zone_setting.minimum_tls_version.value == "1.2" && cloudflare_zone_setting.tls_1_3.value == "on"
-    error_message = "The Cloudflare zone must require TLS 1.2 or newer and offer TLS 1.3."
+    condition     = cloudflare_zone_setting.minimum_tls_version.value == "1.3" && cloudflare_zone_setting.tls_1_3.value == "on"
+    error_message = "The Cloudflare zone must require TLS 1.3."
   }
 
   assert {
@@ -222,24 +222,29 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = !cloudflare_bot_management.zone.fight_mode && cloudflare_bot_management.zone.enable_js && cloudflare_bot_management.zone.crawler_protection == "enabled"
-    error_message = "Bot Fight Mode must stay off (it challenges the Alexa Lambda) and AI Labyrinth must be enabled."
+    condition     = !cloudflare_bot_management.zone.fight_mode && cloudflare_bot_management.zone.enable_js && cloudflare_bot_management.zone.crawler_protection == "enabled" && cloudflare_bot_management.zone.ai_bots_protection == "block"
+    error_message = "Bot Fight Mode must stay off (it challenges the Alexa Lambda), AI Labyrinth must be enabled, and AI bots must be blocked."
   }
 
   assert {
-    condition     = alltrue([for p in [cloudflare_notification_policy.tunnel_health, cloudflare_notification_policy.http_ddos, cloudflare_notification_policy.universal_ssl] : p.enabled && p.account_id == var.cloudflare_account_id && contains([for e in p.mechanisms.email : e.id], var.budget_email)])
-    error_message = "Cloudflare tunnel, DDoS, and Universal SSL notifications must be enabled and email the configured address."
+    condition     = alltrue([for p in [cloudflare_notification_policy.tunnel_health, cloudflare_notification_policy.tunnel_update, cloudflare_notification_policy.http_ddos, cloudflare_notification_policy.universal_ssl] : p.enabled && p.account_id == var.cloudflare_account_id && contains([for e in p.mechanisms.email : e.id], var.budget_email)])
+    error_message = "Cloudflare tunnel health, tunnel change, DDoS, and Universal SSL notifications must be enabled and email the configured address."
   }
 
   assert {
-    condition     = cloudflare_notification_policy.tunnel_health.alert_type == "tunnel_health_event" && cloudflare_notification_policy.tunnel_health.filters.tunnel_id == tolist(["11111111-2222-3333-4444-555555555555"]) && cloudflare_notification_policy.http_ddos.alert_type == "dos_attack_l7" && cloudflare_notification_policy.http_ddos.filters == null && cloudflare_notification_policy.universal_ssl.alert_type == "universal_ssl_event_type" && cloudflare_notification_policy.universal_ssl.filters == null
-    error_message = "Tunnel alerts must be scoped to the homelab tunnel; HTTP DDoS and Universal SSL alerts accept no filters."
+    condition     = cloudflare_notification_policy.tunnel_health.alert_type == "tunnel_health_event" && cloudflare_notification_policy.tunnel_health.filters.tunnel_id == tolist(["11111111-2222-3333-4444-555555555555"]) && cloudflare_notification_policy.http_ddos.alert_type == "dos_attack_l7" && cloudflare_notification_policy.http_ddos.filters == null && cloudflare_notification_policy.universal_ssl.alert_type == "universal_ssl_event_type" && cloudflare_notification_policy.universal_ssl.filters == null && cloudflare_notification_policy.tunnel_update.alert_type == "tunnel_update_event" && cloudflare_notification_policy.tunnel_update.filters == null
+    error_message = "The tunnel health alert must be scoped to the homelab tunnel; tunnel change, HTTP DDoS, and Universal SSL alerts are account-wide."
   }
 
 }
 
 run "backup_alerts_are_defined" {
   command = plan
+
+  assert {
+    condition     = cloudflare_ct_alerting.zone.enabled && cloudflare_ct_alerting.zone.zone_id == var.cloudflare_zone_id && cloudflare_ct_alerting.zone.emails == tolist([var.budget_email])
+    error_message = "Certificate Transparency alerts must be enabled for the zone and email the configured address."
+  }
 
   assert {
     condition     = length(grafana_rule_group.backup.rule) == 4 && alltrue([for r in grafana_rule_group.backup.rule : r.condition == "C" && length(r.data) == 3])
@@ -281,8 +286,8 @@ run "skill_and_dns_are_restricted" {
   }
 
   assert {
-    condition     = cloudflare_dns_record.jellyfin[0].proxied && cloudflare_dns_record.jellyfin[0].type == "CNAME" && cloudflare_dns_record.jellyfin[0].name == "jellyfin-remote"
-    error_message = "Jellyfin DNS must be a proxied CNAME."
+    condition     = local.publish_jellyfin_remote ? (cloudflare_dns_record.jellyfin[0].proxied && cloudflare_dns_record.jellyfin[0].type == "CNAME" && cloudflare_dns_record.jellyfin[0].name == "jellyfin-remote") : length(cloudflare_dns_record.jellyfin) == 0
+    error_message = "Jellyfin DNS must be a proxied CNAME while remote access is enabled, and absent otherwise."
   }
 }
 
