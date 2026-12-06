@@ -1,0 +1,15 @@
+# Workaround for k3s v1.37.3 (k3s-io/k3s#15097): the packaged gateway-api-crd
+# HelmChart sets takeOwnership (which forces client-side apply) together with
+# forceConflicts, which Helm 4 rejects. The install Job then fails and is
+# recreated every few seconds, writing a new release Secret each time.
+# Delete this file once a K3s release ships k3s-io/klipper-helm#151.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: gateway-api-crd
+  namespace: kube-system
+spec:
+  forceConflicts: false
+  # Must stay explicit: the HelmChartConfig default is "reinstall", which would
+  # uninstall the chart and delete the Gateway API CRDs with every resource.
+  failurePolicy: retry
