@@ -433,6 +433,10 @@ spec:
               mountPath: /config/integrations/zaehlerecke.yaml
               subPath: zaehlerecke.yaml
               readOnly: true
+            - name: sungrow-config
+              mountPath: /config/integrations/modbus_sungrow.yaml
+              subPath: modbus_sungrow.yaml
+              readOnly: true
             - name: dashboards
               mountPath: /config/dashboards
               readOnly: true
@@ -465,6 +469,9 @@ spec:
         - name: zaehlerecke-config
           configMap:
             name: home-assistant-zaehlerecke-config
+        - name: sungrow-config
+          configMap:
+            name: home-assistant-sungrow-config
         - name: dashboards
           configMap:
             name: home-assistant-dashboards
