@@ -5,7 +5,7 @@ metadata:
   namespace: home-assistant
 data:
   frontend.yaml: |
-    # Catppuccin (installed via HACS into /config/themes/catppuccin) as the
+    # Catppuccin (installed via the Marketplace into /config/themes/catppuccin) as the
     # server-wide default theme: Latte in light mode, Mocha in dark mode.
     # frontend.set_theme persists the choice; re-applying it on every start keeps
     # it declarative. Browsers with a theme picked in the profile override it.

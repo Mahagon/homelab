@@ -80,18 +80,6 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/k8s/apps/home-assistant/manifests/home-assistant\\.yaml$/"
-      ],
-      "matchStrings": [
-        "HACS_VERSION=\"(?<currentValue>[^\"]+)\""
-      ],
-      "depNameTemplate": "hacs/integration",
-      "datasourceTemplate": "github-releases",
-      "versioningTemplate": "semver"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": [
         "/\\.github/workflows/renovate-compatibility\\.yml$/"
       ],
       "matchStrings": [

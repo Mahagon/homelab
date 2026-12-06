@@ -355,45 +355,6 @@ spec:
               mountPath: /config
             - name: scripts
               mountPath: /scripts
-        - name: install-hacs
-          image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
-          command: [sh, -c]
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop:
-                - ALL
-          args:
-            - |
-              set -eu
-              HACS_VERSION="2.0.5"
-              target=/config/custom_components/hacs
-              installed=$(grep -o '"version": *"[^"]*"' "$target/manifest.json" 2>/dev/null | grep -o '[0-9][^"]*' || true)
-              if [ "$installed" = "$HACS_VERSION" ]; then
-                echo "HACS $HACS_VERSION already installed, skipping."
-                exit 0
-              fi
-              # Download and verify before touching the installed copy, so a network
-              # failure never leaves Home Assistant without HACS or unable to start.
-              if ! { apk add --no-cache wget unzip &&
-                wget -q -O /tmp/hacs.zip "https://github.com/hacs/integration/releases/download/${HACS_VERSION}/hacs.zip" &&
-                unzip -tq /tmp/hacs.zip; }; then
-                if [ -n "$installed" ]; then
-                  echo "Could not fetch HACS $HACS_VERSION; keeping installed $installed."
-                  exit 0
-                fi
-                echo "Could not fetch HACS $HACS_VERSION and none is installed." >&2
-                exit 1
-              fi
-              rm -rf "$target.new"
-              mkdir -p "$target.new"
-              unzip -q /tmp/hacs.zip -d "$target.new"
-              rm -rf "$target"
-              mv "$target.new" "$target"
-              echo "Installed HACS $HACS_VERSION."
-          volumeMounts:
-            - name: config
-              mountPath: /config
       containers:
         - name: home-assistant
           image: ghcr.io/home-assistant/home-assistant:2026.12.0@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6

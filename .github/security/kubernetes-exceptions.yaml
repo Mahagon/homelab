@@ -44,12 +44,6 @@ exceptions:
     compensating_control: No service-account token, RuntimeDefault seccomp, no privilege escalation, and all capabilities dropped.
     expires: 2027-03-11
   - resource: Deployment/home-assistant/home-assistant
-    container: install-hacs
-    controls: [read-only-root-filesystem, run-as-non-root]
-    reason: HACS installation writes into the shared Home Assistant configuration tree.
-    compensating_control: No service-account token, RuntimeDefault seccomp, no privilege escalation, and all capabilities dropped.
-    expires: 2027-03-11
-  - resource: Deployment/home-assistant/home-assistant
     container: home-assistant
     controls: [read-only-root-filesystem, run-as-non-root, added-capabilities]
     reason: Home Assistant writes runtime configuration and requires host integration access.
