@@ -26,10 +26,13 @@ resource "cloudflare_zone_dnssec" "zone" {
 # Bot Fight Mode stays off: it cannot be skipped by WAF rules on the Free plan
 # and managed-challenged the Alexa Lambda (AWS, Apache-HttpClient) calling
 # /auth/token, which broke account linking and token refresh. AI Labyrinth
-# (crawler_protection) still serves AI crawlers a link maze.
+# (crawler_protection) still serves AI crawlers a link maze, and the free
+# "Block AI bots" rule drops verified AI crawlers outright: nothing behind the
+# tunnel is public content. The Alexa Lambda is not classified as an AI bot.
 resource "cloudflare_bot_management" "zone" {
   zone_id            = var.cloudflare_zone_id
   enable_js          = true
   fight_mode         = false
   crawler_protection = "enabled"
+  ai_bots_protection = "block"
 }

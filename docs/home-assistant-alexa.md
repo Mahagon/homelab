@@ -157,7 +157,7 @@ it to this account and zone with only:
 - Cache Settings: Read and Write for `<your-domain>`.
 - Zone Transform Rules: Read and Write for `<your-domain>`.
 - Zone Settings: Read and Write for `<your-domain>`.
-- Bot Management: Read and Write for `<your-domain>` (AI Labyrinth; Bot Fight Mode is kept off because it challenges the Alexa Lambda).
+- Bot Management: Read and Write for `<your-domain>` (AI Labyrinth and Block AI bots; Bot Fight Mode is kept off because it challenges the Alexa Lambda).
 - Account Rulesets: Read and Write.
 - Account Filter Lists: Read and Write.
 - Notifications: Read and Write (tunnel health, tunnel created/deleted, HTTP DDoS, and Universal SSL email alerts).
