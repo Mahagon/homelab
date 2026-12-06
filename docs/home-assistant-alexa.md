@@ -160,7 +160,7 @@ it to this account and zone with only:
 - Bot Management: Read and Write for `<your-domain>` (AI Labyrinth; Bot Fight Mode is kept off because it challenges the Alexa Lambda).
 - Account Rulesets: Read and Write.
 - Account Filter Lists: Read and Write.
-- Notifications: Read and Write (tunnel health, HTTP DDoS, and Universal SSL email alerts).
+- Notifications: Read and Write (tunnel health, tunnel created/deleted, HTTP DDoS, and Universal SSL email alerts).
 - SSL and Certificates: Read and Write for `<your-domain>` (Certificate Transparency alerts).
 
 The GitHub role uses OIDC and accepts only the exact subject
