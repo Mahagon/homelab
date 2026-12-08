@@ -164,7 +164,12 @@ spec:
                     - ALL
                   add:
                     - DAC_READ_SEARCH
+              # Without a request, the 2-core limit doubles as the request, so the
+              # pod stays Pending whenever the node has less than 2 cores free.
+              # Restic still bursts up to the limit.
               resources:
+                requests:
+                  cpu: 100m
                 limits:
                   cpu: "2"
               volumeMounts:
@@ -293,7 +298,12 @@ spec:
                     - ALL
                   add:
                     - DAC_READ_SEARCH
+              # Without a request, the 2-core limit doubles as the request, so the
+              # pod stays Pending whenever the node has less than 2 cores free.
+              # Restic still bursts up to the limit.
               resources:
+                requests:
+                  cpu: 100m
                 limits:
                   cpu: "2"
               volumeMounts:
