@@ -293,6 +293,33 @@ data:
             state: "{{ (states('sensor.zahlerecke_wasser_tag') | float * 1000) | round(0) | int }}"
 ---
 apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: home-assistant-office-light-config
+  namespace: home-assistant
+data:
+  office_light.yaml: |
+    # Die Büro-Lampe (Tuya, light.licht_4) hängt hinter einem Shelly 1PM Mini
+    # (light-office). Schaltet das Relais ab, verliert die Lampe ihr WLAN. Der
+    # Shelly-Eingang ist daher "detached", das Relais bleibt an (initial_state
+    # on, auto_on nach 1 s), und jedes Umlegen des Wandschalters schaltet die
+    # Lampe über Home Assistant um.
+    automation:
+      - id: office_light_wall_switch
+        alias: Büro Licht Wandschalter
+        mode: queued
+        max: 5
+        triggers:
+          - trigger: state
+            entity_id: binary_sensor.light_office_buro_lichtschalter
+            from: ["on", "off"]
+            to: ["on", "off"]
+        actions:
+          - action: light.toggle
+            target:
+              entity_id: light.licht_4
+---
+apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: home-assistant-config
@@ -394,6 +421,10 @@ spec:
               mountPath: /config/integrations/zaehlerecke.yaml
               subPath: zaehlerecke.yaml
               readOnly: true
+            - name: office-light-config
+              mountPath: /config/integrations/office_light.yaml
+              subPath: office_light.yaml
+              readOnly: true
             - name: sungrow-config
               mountPath: /config/integrations/modbus_sungrow.yaml
               subPath: modbus_sungrow.yaml
@@ -430,6 +461,9 @@ spec:
         - name: zaehlerecke-config
           configMap:
             name: home-assistant-zaehlerecke-config
+        - name: office-light-config
+          configMap:
+            name: home-assistant-office-light-config
         - name: sungrow-config
           configMap:
             name: home-assistant-sungrow-config
