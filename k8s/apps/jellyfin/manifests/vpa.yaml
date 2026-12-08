@@ -15,3 +15,8 @@ spec:
       # limit so bursty transcodes aren't OOM-killed when the pod is idle.
       - containerName: jellyfin
         controlledValues: RequestsOnly
+        maxAllowed:
+          # Uncapped, transcode peaks pushed the request past 2.4 cores and
+          # left no room to schedule Home Assistant on the single node. No CPU
+          # limit is set, so transcodes can still burst.
+          cpu: 1000m
