@@ -27,6 +27,17 @@ meter readings with `utility_meter` and rounding template sensors. The start
 view shows gas and water in their own sections next to Strom: today's use as a
 heading badge and the flow with a 24 h trend.
 
+## Office light
+
+The office lamp (`light.licht_4`, Tuya via localtuya) is wired behind a Shelly
+1PM Mini Gen3 (`light-office`, `192.168.20.177`). Cutting its power would drop
+the lamp off the WLAN, so the relay stays on: the Shelly input is `detached`,
+`initial_state` is `on`, and `auto_on` switches the relay back on after 1 s.
+These settings live on the device, not in this repo. The `office_light.yaml`
+package (ConfigMap `home-assistant-office-light-config`) toggles the lamp on
+every flip of the wall switch (`binary_sensor.light_office_buro_lichtschalter`).
+The wall switch does nothing while Home Assistant is down.
+
 ## Shelly VLAN 20 migration
 
 [`scripts/migrate_shelly_wifi.py`](scripts/migrate_shelly_wifi.py) discovers
