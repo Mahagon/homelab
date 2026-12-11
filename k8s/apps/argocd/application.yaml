@@ -63,7 +63,7 @@ spec:
               # CVEs. Renovate keeps this on 8.6.x patches; drop the override once
               # the chart's default is newer.
               repository: ecr-public.aws.com/docker/library/redis
-              tag: 8.6.10-alpine@sha256:96c6512ee7bee5acbf4c21e368e301187046a862e5341ad8310c5917047e7208
+              tag: 8.6.10-alpine@sha256:5624857f9a20b7d187dcf8d14b2aa7a5e4bf853ffb8658ceb83b6dfa74d6ab22
           repoServer:
             metrics:
               enabled: true
