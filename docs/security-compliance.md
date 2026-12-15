@@ -171,7 +171,7 @@ eligible for automatic merge, including minor updates to pre-1.0 dependencies.
 Major and replacement updates always require manual review. Minor updates and
 GitHub Actions updates wait six hours after release before they can merge.
 
-OpenTofu provider updates wait three days, patches included, because the
+OpenTofu provider updates wait 12 hours, patches included, because the
 production apply runs them with deploy credentials. Renovate updates
 `.terraform.lock.hcl` in the same pull request, so version and checksum changes
 show up in the diff. CI runs `tofu init -lockfile=readonly`
