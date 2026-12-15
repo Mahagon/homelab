@@ -168,8 +168,21 @@ are outside the image allowlist.
 
 Renovate patch, minor, pin, digest, and lock-file maintenance pull requests are
 eligible for automatic merge, including minor updates to pre-1.0 dependencies.
-Major and replacement updates always require manual review. There is no release
-age delay.
+Major and replacement updates always require manual review. Minor updates and
+GitHub Actions updates wait six hours after release before they can merge.
+
+OpenTofu provider updates wait three days, patches included, because the
+production apply runs them with deploy credentials. Renovate updates
+`.terraform.lock.hcl` in the same pull request, so version and checksum changes
+show up in the diff. CI runs `tofu init -lockfile=readonly`
+in the validation and production jobs. If the configuration needs a provider
+that the committed lock file doesn't list, or a download doesn't match its
+recorded checksums, init fails instead of installing it.
+
+HashiCorp-built providers (`hashicorp/aws`, `hashicorp/archive`,
+`hashicorp/random`) are grouped separately and never automerge while the
+HCSEC-2026-64 investigation into HashiCorp's build and signing CI is open.
+Remove that Renovate rule once HashiCorp closes the bulletin.
 
 Renovate performs the merge itself only after the branch is current with `main`
 and every reported check has finished successfully. Platform-native automerge

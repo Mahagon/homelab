@@ -61,6 +61,25 @@
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
+      "description": "OpenTofu providers run in the production apply with deploy credentials, so every provider update, patches included, waits three days before it can merge",
+      "matchManagers": [
+        "terraform"
+      ],
+      "minimumReleaseAge": "3 days",
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "HCSEC-2026-64: HashiCorp's build and signing CI was breached in December 2026. Keep HashiCorp-built providers in their own group and merge them by hand until the investigation closes, then drop this rule",
+      "matchManagers": [
+        "terraform"
+      ],
+      "matchPackageNames": [
+        "hashicorp/**"
+      ],
+      "groupName": "HashiCorp OpenTofu providers",
+      "automerge": false
+    },
+    {
       "description": "Argo CD's Redis override follows the chart's 8.6 line; only take patch releases",
       "matchPackageNames": [
         "ecr-public.aws.com/docker/library/redis"

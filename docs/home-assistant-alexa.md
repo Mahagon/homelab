@@ -105,7 +105,7 @@ state bucket itself. Protect its state with an encrypted workstation backup.
 cd infrastructure/opentofu/home-assistant-alexa/bootstrap
 cp terraform.tfvars.example terraform.tfvars
 
-tofu init
+tofu init -lockfile=readonly
 tofu fmt -check
 tofu validate
 tofu test
@@ -210,7 +210,7 @@ export AWS_PROFILE=homelab-admin
 read -rsp "Cloudflare OpenTofu token: " CLOUDFLARE_API_TOKEN; echo; export CLOUDFLARE_API_TOKEN
 read -rp "Home Assistant root domain: " TF_VAR_home_assistant_domain; export TF_VAR_home_assistant_domain
 
-tofu init -backend-config="bucket=<TOFU_STATE_BUCKET>"
+tofu init -lockfile=readonly -backend-config="bucket=<TOFU_STATE_BUCKET>"
 tofu import cloudflare_zero_trust_tunnel_cloudflared.home_assistant \
   "<ACCOUNT_ID>/<TUNNEL_ID>"
 tofu import cloudflare_zero_trust_tunnel_cloudflared_config.home_assistant \
