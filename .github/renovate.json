@@ -61,11 +61,11 @@
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
-      "description": "OpenTofu providers run in the production apply with deploy credentials, so every provider update, patches included, waits three days before it can merge",
+      "description": "OpenTofu providers run in the production apply with deploy credentials, so every provider update, patches included, waits 12 hours before it can merge",
       "matchManagers": [
         "terraform"
       ],
-      "minimumReleaseAge": "3 days",
+      "minimumReleaseAge": "12 hours",
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
