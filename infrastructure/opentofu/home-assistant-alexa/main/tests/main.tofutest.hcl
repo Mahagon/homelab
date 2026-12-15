@@ -231,8 +231,10 @@ run "secure_stack_without_skill" {
     error_message = "Cloudflare tunnel health, tunnel change, DDoS, and Universal SSL notifications must be enabled and email the configured address."
   }
 
+  # Provider 5.30 made filters computed, so the mock fills an unset block with
+  # random values and only the tunnel health filter can be asserted here.
   assert {
-    condition     = cloudflare_notification_policy.tunnel_health.alert_type == "tunnel_health_event" && cloudflare_notification_policy.tunnel_health.filters.tunnel_id == tolist(["11111111-2222-3333-4444-555555555555"]) && cloudflare_notification_policy.http_ddos.alert_type == "dos_attack_l7" && cloudflare_notification_policy.http_ddos.filters == null && cloudflare_notification_policy.universal_ssl.alert_type == "universal_ssl_event_type" && cloudflare_notification_policy.universal_ssl.filters == null && cloudflare_notification_policy.tunnel_update.alert_type == "tunnel_update_event" && cloudflare_notification_policy.tunnel_update.filters == null
+    condition     = cloudflare_notification_policy.tunnel_health.alert_type == "tunnel_health_event" && cloudflare_notification_policy.tunnel_health.filters.tunnel_id == tolist(["11111111-2222-3333-4444-555555555555"]) && cloudflare_notification_policy.http_ddos.alert_type == "dos_attack_l7" && cloudflare_notification_policy.universal_ssl.alert_type == "universal_ssl_event_type" && cloudflare_notification_policy.tunnel_update.alert_type == "tunnel_update_event"
     error_message = "The tunnel health alert must be scoped to the homelab tunnel; tunnel change, HTTP DDoS, and Universal SSL alerts are account-wide."
   }
 
