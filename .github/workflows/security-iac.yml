@@ -214,7 +214,8 @@ jobs:
           set -euo pipefail
           for root in bootstrap main; do
             directory="infrastructure/opentofu/home-assistant-alexa/${root}"
-            tofu -chdir="${directory}" init -backend=false -input=false
+            # readonly: fail instead of installing providers the committed lock file does not list.
+            tofu -chdir="${directory}" init -backend=false -input=false -lockfile=readonly
             tofu -chdir="${directory}" validate
             tofu -chdir="${directory}" test -no-color
           done
@@ -542,7 +543,8 @@ jobs:
 
       - name: Initialize remote state
         working-directory: infrastructure/opentofu/home-assistant-alexa/main
-        run: tofu init -input=false -backend-config="bucket=${{ vars.TOFU_STATE_BUCKET }}"
+        # readonly: never apply with providers that differ from the reviewed lock file.
+        run: tofu init -input=false -lockfile=readonly -backend-config="bucket=${{ vars.TOFU_STATE_BUCKET }}"
 
       - name: Validate production root
         working-directory: infrastructure/opentofu/home-assistant-alexa/main
