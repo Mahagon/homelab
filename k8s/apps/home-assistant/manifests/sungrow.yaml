@@ -1,6 +1,6 @@
 # Sungrow SHx Modbus package by mkaiser (MIT), vendored unchanged from
 # https://github.com/mkaiser/Sungrow-SHx-Inverter-Modbus-Home-Assistant/blob/main/modbus_sungrow.yaml
-# (release 2026-06-19). Keep unique_ids stable when updating: long-term
+# (release 2026-12-08). Keep unique_ids stable when updating: long-term
 # statistics hang off them. Host, port and unit stay in /config/secrets.yaml.
 apiVersion: v1
 kind: ConfigMap
@@ -12,7 +12,7 @@ data:
     # A Home Assistant YAML package for Sungrow devices by mkaiser.
     # From github.com/mkaiser/Sungrow-SHx-Inverter-Modbus-Home-Assistant (MIT).
     # Please keep these lines with any copy -- see doc/attribution.md.
-    # Release date 2026-06-19
+    # Release date 2026-12-08
     #
     # INSTALLATION GUIDE: https://github.com/mkaiser/Sungrow-SHx-Inverter-Modbus-Home-Assistant/blob/main/doc/installation.md
     #
@@ -2104,6 +2104,7 @@ data:
             # resulting in decreasing values.
             # "measurement" does not work, because it is incompatible with "energy"
             state_class: total
+            last_reset: "{{ today_at() }}"
             availability: >-
               {{ states('sensor.daily_pv_generation') not in ['unknown','unavailable'] 
               and states('sensor.daily_exported_energy') not in ['unknown','unavailable'] 
