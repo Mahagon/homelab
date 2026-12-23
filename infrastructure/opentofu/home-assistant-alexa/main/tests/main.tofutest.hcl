@@ -72,7 +72,7 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = aws_lambda_function.alexa.environment[0].variables == tomap({ BASE_URL = "https://homeassistant.example.invalid", LOG_LEVEL = "INFO" })
+    condition     = aws_lambda_function.alexa.environment[0].variables == tomap({ BASE_URL = "https://alexa.example.invalid", LOG_LEVEL = "INFO" })
     error_message = "Lambda must contain only non-secret approved environment variables."
   }
 
@@ -92,7 +92,7 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = length(cloudflare_dns_record.home_assistant) == 0 && length(cloudflare_dns_record.jellyfin) == 0
+    condition     = length(cloudflare_dns_record.home_assistant) == 0 && length(cloudflare_dns_record.alexa) == 0 && length(cloudflare_dns_record.jellyfin) == 0
     error_message = "DNS must remain unpublished during the initial connector deployment."
   }
 
@@ -107,12 +107,12 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = length(cloudflare_ruleset.home_assistant_custom_waf.rules) == 5 && alltrue([for rule in cloudflare_ruleset.home_assistant_custom_waf.rules : rule.action == "block" && rule.enabled && (strcontains(rule.expression, "http.host eq \"homeassistant.example.invalid\"") || strcontains(rule.expression, "http.host eq \"jellyfin-remote.example.invalid\"") || strcontains(rule.expression, "http.host in {\"homeassistant.example.invalid\" \"jellyfin-remote.example.invalid\"}")) && !strcontains(rule.expression, "vault.example.invalid")])
+    condition     = length(cloudflare_ruleset.home_assistant_custom_waf.rules) == 5 && alltrue([for rule in cloudflare_ruleset.home_assistant_custom_waf.rules : rule.action == "block" && rule.enabled && (strcontains(rule.expression, "http.host eq \"homeassistant.example.invalid\"") || strcontains(rule.expression, "http.host eq \"jellyfin-remote.example.invalid\"") || strcontains(rule.expression, "http.host in {\"homeassistant.example.invalid\" \"alexa.example.invalid\" \"jellyfin-remote.example.invalid\"}")) && !strcontains(rule.expression, "vault.example.invalid")])
     error_message = "All custom WAF rules must block and remain scoped to the tunnel hostnames."
   }
 
   assert {
-    condition     = cloudflare_ruleset.home_assistant_custom_waf.rules[1].expression == "(http.host in {\"homeassistant.example.invalid\" \"jellyfin-remote.example.invalid\"}) and ((http.request.method in {\"CONNECT\" \"TRACE\" \"TRACK\"}) or (ip.src in $homelab_ip_bans and not (ip.src.asnum in {16509 14618} and http.request.uri.path in {\"/api/alexa/smart_home\" \"/auth/token\"})))"
+    condition     = cloudflare_ruleset.home_assistant_custom_waf.rules[1].expression == "(http.host in {\"homeassistant.example.invalid\" \"alexa.example.invalid\" \"jellyfin-remote.example.invalid\"}) and ((http.request.method in {\"CONNECT\" \"TRACE\" \"TRACK\"}) or (ip.src in $homelab_ip_bans and not (ip.src.asnum in {16509 14618} and http.request.uri.path in {\"/api/alexa/smart_home\" \"/auth/token\"})))"
     error_message = "The unsafe-method rule must also block the ban list on every tunnel hostname, except Amazon's Alexa traffic."
   }
 
@@ -127,8 +127,8 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = cloudflare_ruleset.home_assistant_custom_waf.rules[3].expression == "(http.host eq \"homeassistant.example.invalid\") and not (ip.src.country in {\"DE\"}) and not (ip.src.asnum in {16509 14618} and http.request.uri.path in {\"/api/alexa/smart_home\" \"/auth/token\"})"
-    error_message = "The Home Assistant geo allowlist must stay scoped to the Home Assistant hostname."
+    condition     = cloudflare_ruleset.home_assistant_custom_waf.rules[3].expression == "(((http.host eq \"homeassistant.example.invalid\") and not (ip.src.country in {\"DE\"})) or (http.host eq \"alexa.example.invalid\")) and not (ip.src.asnum in {16509 14618} and http.request.uri.path in {\"/api/alexa/smart_home\" \"/auth/token\"})"
+    error_message = "The Home Assistant geo allowlist must stay scoped to its hostname, and the Alexa hostname must admit only Amazon on the Alexa endpoints."
   }
 
   assert {
@@ -142,12 +142,17 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.home_assistant.config.ingress[*].service == tolist(["http://home-assistant.home-assistant.svc.cluster.local:8123", "http://jellyfin.jellyfin.svc.cluster.local:8096", "http_status:404"])
-    error_message = "The tunnel must route only Home Assistant and Jellyfin, ending in the 404 catch-all; Vaultwarden is LAN-only."
+    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.home_assistant.config.ingress[*].service == tolist(["http://home-assistant.home-assistant.svc.cluster.local:8123", "http://home-assistant.home-assistant.svc.cluster.local:8123", "http://jellyfin.jellyfin.svc.cluster.local:8096", "http_status:404"])
+    error_message = "The tunnel must route only Home Assistant (two hostnames) and Jellyfin, ending in the 404 catch-all; Vaultwarden is LAN-only."
   }
 
   assert {
-    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.home_assistant.config.ingress[1].hostname == "jellyfin-remote.example.invalid"
+    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.home_assistant.config.ingress[1].hostname == "alexa.example.invalid"
+    error_message = "The second Home Assistant origin must be bound to the alexa hostname."
+  }
+
+  assert {
+    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.home_assistant.config.ingress[2].hostname == "jellyfin-remote.example.invalid"
     error_message = "The Jellyfin origin must be bound to the jellyfin-remote hostname."
   }
 
@@ -172,8 +177,8 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = cloudflare_ruleset.home_assistant_cache.rules[0].expression == "(http.host eq \"homeassistant.example.invalid\")"
-    error_message = "The cache bypass must remain scoped to the Home Assistant hostname."
+    condition     = cloudflare_ruleset.home_assistant_cache.rules[0].expression == "(http.host in {\"homeassistant.example.invalid\" \"alexa.example.invalid\"})" && cloudflare_ruleset.home_assistant_response_headers.rules[0].expression == "(http.host in {\"homeassistant.example.invalid\" \"alexa.example.invalid\"})"
+    error_message = "The cache bypass and security headers must remain scoped to the Home Assistant hostnames."
   }
 
   assert {
@@ -265,6 +270,11 @@ run "skill_and_dns_are_restricted" {
   assert {
     condition     = cloudflare_dns_record.home_assistant[0].proxied && cloudflare_dns_record.home_assistant[0].type == "CNAME" && cloudflare_dns_record.home_assistant[0].name == "homeassistant"
     error_message = "Home Assistant DNS must be a proxied CNAME."
+  }
+
+  assert {
+    condition     = cloudflare_dns_record.alexa[0].proxied && cloudflare_dns_record.alexa[0].type == "CNAME" && cloudflare_dns_record.alexa[0].name == "alexa"
+    error_message = "Alexa DNS must be a proxied CNAME."
   }
 
   assert {

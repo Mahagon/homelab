@@ -10,6 +10,11 @@ Cloudflare Tunnel and connects a private German Alexa Smart Home skill through
 an AWS Lambda function. No inbound Home Assistant port is required on the UniFi
 gateway.
 
+The Lambda and Amazon's account-linking service use a separate hostname,
+`alexa.<your-domain>`, on the same tunnel. Its edge rule admits only Amazon's
+networks (ASN 16509/14618) on `/api/alexa/smart_home` and `/auth/token`; every
+other request to it is blocked.
+
 Vaultwarden is not published through the tunnel. `vault.<your-domain>` is
 LAN-only like Paperless: ExternalDNS publishes the node's private address and
 Traefik serves it. Bitwarden clients unlock and autofill from their encrypted
@@ -367,7 +372,8 @@ rate-limit, cache-settings, and response-header phases. It configures:
   Spring Actuator reconnaissance paths;
 - a Home Assistant geo allowlist (Germany, plus Amazon's ASNs only on
   `/api/alexa/smart_home` and `/auth/token`, because anyone can rent an AWS
-  instance in any country);
+  instance in any country). The same rule blocks everything on
+  `alexa.<your-domain>` except Amazon's ASNs on those two paths;
 - a Jellyfin geo allowlist (Germany only, with no Amazon bypass);
 - in the same rule, Jellyfin's admin API on `jellyfin-remote`. The dashboard
   is a client-side route (`/web/#/dashboard`) that never reaches the edge, so
@@ -576,7 +582,7 @@ the client secret. Enter:
 | -------------------------------- | -------------------------------------------------------------- |
 | Grant type                       | Authorization Code                                             |
 | Authorization URL                | `https://homeassistant.<your-domain>/auth/authorize`           |
-| Access-token URL                 | `https://homeassistant.<your-domain>/auth/token`               |
+| Access-token URL                 | `https://alexa.<your-domain>/auth/token`                       |
 | Client ID                        | `https://layla.amazon.com/` including trailing slash           |
 | Client secret                    | A generated nonempty value; Home Assistant does not inspect it |
 | Authentication scheme            | Request body credentials                                       |

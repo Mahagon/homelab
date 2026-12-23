@@ -2,7 +2,10 @@ locals {
   function_name           = "home-assistant-alexa"
   tunnel_name             = "home-assistant-k3s"
   home_assistant_hostname = "homeassistant.${var.home_assistant_domain}"
-  home_assistant_url      = "https://${local.home_assistant_hostname}"
+  # Public hostname for Amazon only: the edge admits just the Alexa directive
+  # and token paths from Amazon's networks (cloudflare-security.tf).
+  alexa_hostname = "alexa.${var.home_assistant_domain}"
+  alexa_url      = "https://${local.alexa_hostname}"
   # jellyfin.<domain> stays LAN-only (ExternalDNS, Traefik); this is the remote twin.
   jellyfin_hostname = "jellyfin-remote.${var.home_assistant_domain}"
   jellyfin_origin   = "http://jellyfin.jellyfin.svc.cluster.local:8096"
@@ -90,7 +93,7 @@ resource "aws_lambda_function" "alexa" {
 
   environment {
     variables = {
-      BASE_URL  = local.home_assistant_url
+      BASE_URL  = local.alexa_url
       LOG_LEVEL = "INFO"
     }
   }
@@ -113,7 +116,7 @@ resource "aws_lambda_function" "alexa" {
 
   lifecycle {
     precondition {
-      condition     = var.aws_region == "eu-west-1" && startswith(local.home_assistant_url, "https://")
+      condition     = var.aws_region == "eu-west-1" && startswith(local.alexa_url, "https://")
       error_message = "Alexa must run in eu-west-1 and communicate with Home Assistant over HTTPS."
     }
   }
@@ -174,6 +177,16 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "home_assistant" {
         }
       },
       {
+        hostname = local.alexa_hostname
+        service  = "http://home-assistant.home-assistant.svc.cluster.local:8123"
+        origin_request = {
+          connect_timeout  = 10
+          tcp_keep_alive   = 30
+          http_host_header = local.alexa_hostname
+          no_tls_verify    = false
+        }
+      },
+      {
         hostname = local.jellyfin_hostname
         service  = local.jellyfin_origin
         origin_request = {
@@ -202,6 +215,18 @@ resource "cloudflare_dns_record" "home_assistant" {
   comment = "Home Assistant via the home-assistant-k3s Cloudflare Tunnel; managed by OpenTofu."
 }
 
+resource "cloudflare_dns_record" "alexa" {
+  count = var.publish_dns ? 1 : 0
+
+  zone_id = var.cloudflare_zone_id
+  name    = "alexa"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.home_assistant.id}.cfargotunnel.com"
+  type    = "CNAME"
+  proxied = true
+  ttl     = 1
+  comment = "Home Assistant Alexa endpoints via the home-assistant-k3s Cloudflare Tunnel; managed by OpenTofu."
+}
+
 resource "cloudflare_dns_record" "jellyfin" {
   count = var.publish_dns && local.publish_jellyfin_remote ? 1 : 0
 
@@ -216,14 +241,14 @@ resource "cloudflare_dns_record" "jellyfin" {
 
 check "tunnel_origin_contract" {
   assert {
-    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.home_assistant.config.ingress[*].service == tolist(["http://home-assistant.home-assistant.svc.cluster.local:8123", local.jellyfin_origin, "http_status:404"])
+    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.home_assistant.config.ingress[*].service == tolist(["http://home-assistant.home-assistant.svc.cluster.local:8123", "http://home-assistant.home-assistant.svc.cluster.local:8123", local.jellyfin_origin, "http_status:404"])
     error_message = "The tunnel may only target the internal Home Assistant and Jellyfin services."
   }
 }
 
 check "dns_targets_tunnel" {
   assert {
-    condition     = !var.publish_dns || alltrue([for record in concat(cloudflare_dns_record.home_assistant, cloudflare_dns_record.jellyfin) : record.content == "${cloudflare_zero_trust_tunnel_cloudflared.home_assistant.id}.cfargotunnel.com"])
+    condition     = !var.publish_dns || alltrue([for record in concat(cloudflare_dns_record.home_assistant, cloudflare_dns_record.alexa, cloudflare_dns_record.jellyfin) : record.content == "${cloudflare_zero_trust_tunnel_cloudflared.home_assistant.id}.cfargotunnel.com"])
     error_message = "The public DNS records must target the managed tunnel."
   }
 }

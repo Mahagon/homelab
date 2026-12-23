@@ -31,6 +31,12 @@ output "public_hostname" {
   sensitive   = true
 }
 
+output "alexa_hostname" {
+  description = "Home Assistant hostname that admits only Amazon's Alexa traffic."
+  value       = local.alexa_hostname
+  sensitive   = true
+}
+
 output "jellyfin_hostname" {
   description = "Jellyfin remote-access hostname published through the tunnel."
   value       = local.jellyfin_hostname

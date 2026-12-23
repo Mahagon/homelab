@@ -15,7 +15,7 @@ from urllib.error import HTTPError, URLError
 
 LAMBDA_DIR = pathlib.Path(__file__).parents[1] / "lambda"
 sys.path.insert(0, str(LAMBDA_DIR))
-os.environ["BASE_URL"] = "https://homeassistant.example.invalid"
+os.environ["BASE_URL"] = "https://alexa.example.invalid"
 os.environ["LOG_LEVEL"] = "INFO"
 lambda_function = importlib.import_module("lambda_function")
 
@@ -90,7 +90,7 @@ class LambdaHandlerTest(unittest.TestCase):
 
         self.assertEqual(expected, actual)
         request = urlopen.call_args.args[0]
-        self.assertEqual("https://homeassistant.example.invalid/api/alexa/smart_home", request.full_url)
+        self.assertEqual("https://alexa.example.invalid/api/alexa/smart_home", request.full_url)
         self.assertEqual("Bearer secret-discovery-token", request.headers["Authorization"])
         self.assertEqual(6.5, urlopen.call_args.kwargs["timeout"])
 
