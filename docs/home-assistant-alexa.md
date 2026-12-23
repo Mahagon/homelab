@@ -10,10 +10,10 @@ Cloudflare Tunnel and connects a private German Alexa Smart Home skill through
 an AWS Lambda function. No inbound Home Assistant port is required on the UniFi
 gateway.
 
-The same tunnel also publishes Vaultwarden at `vault.<your-domain>` so Bitwarden
-clients can sync away from home. It shares the connectors, the edge rulesets,
-and the `publish_dns` switch described here; its differences are called out in
-the relevant sections.
+Vaultwarden is not published through the tunnel. `vault.<your-domain>` is
+LAN-only like Paperless: ExternalDNS publishes the node's private address and
+Traefik serves it. Bitwarden clients unlock and autofill from their encrypted
+local cache away from home and sync on the LAN or through the UniFi VPN.
 
 It also publishes Jellyfin at `jellyfin-remote.<your-domain>` for phones away
 from home. That remote access is currently switched off: the Jellyfin
@@ -24,7 +24,7 @@ node's private address and Traefik serves it with the Let's Encrypt
 certificate, so home streaming never leaves the LAN. Cloudflare's Free-plan
 terms do not permit serving video through the CDN; this is an accepted risk,
 and enforcement would affect the whole Cloudflare account, including Home
-Assistant, Alexa, and Vaultwarden. Remove the Jellyfin route first if
+Assistant and Alexa. Remove the Jellyfin route first if
 Cloudflare raises it.
 
 The infrastructure is intentionally split into three trust domains:
@@ -289,7 +289,7 @@ Both replicas must be Ready. In Cloudflare, the `home-assistant-k3s` tunnel must
 show Healthy before changing DNS.
 
 The NetworkPolicies allow only DNS, Cloudflare TCP/UDP 7844, Home Assistant
-TCP 8123, Vaultwarden TCP 8080, and Jellyfin TCP 8096. If the Home Assistant node address changes, update the `/32` rule in
+TCP 8123, and Jellyfin TCP 8096. If the Home Assistant node address changes, update the `/32` rule in
 `k8s/apps/cloudflared/manifests/networkpolicy.yaml` before moving the node.
 
 The UniFi gateway must not have a WAN port-forward or DMZ rule for Home
@@ -368,10 +368,7 @@ rate-limit, cache-settings, and response-header phases. It configures:
 - a Home Assistant geo allowlist (Germany, plus Amazon's ASNs only on
   `/api/alexa/smart_home` and `/auth/token`, because anyone can rent an AWS
   instance in any country);
-- one shared rule (the Free plan permits only five custom rules) that blocks
-  every country except Germany for Vaultwarden and Jellyfin, with no Amazon
-  bypass, and blocks Vaultwarden's `/admin` so the admin panel is reachable
-  only on the LAN;
+- a Jellyfin geo allowlist (Germany only, with no Amazon bypass);
 - in the same rule, Jellyfin's admin API on `jellyfin-remote`. The dashboard
   is a client-side route (`/web/#/dashboard`) that never reaches the edge, so
   the rule blocks the endpoints it calls instead: plugins, packages,
@@ -383,16 +380,15 @@ rate-limit, cache-settings, and response-header phases. It configures:
   timers are not covered because the Free plan has no regex matching.
   Administration works normally on `jellyfin.<your-domain>`;
 - the Free plan's single rate-limit rule: more than 10 requests to Home
-  Assistant's `/auth/login_flow` path, Vaultwarden's `/identity/connect/token`
-  path, or Jellyfin's `/Users/AuthenticateByName` path from one IP in 10
+  Assistant's `/auth/login_flow` path or Jellyfin's `/Users/AuthenticateByName` path from one IP in 10
   seconds causes a 10-second block;
 - an explicit cache bypass for every response from each tunnel hostname; and
 - a one-year hostname-scoped HSTS header without `includeSubDomains` or preload,
   plus `X-Content-Type-Options: nosniff`.
 
 The Free plan does not make `Host` available in rate-limit expressions. The
-rate-limit rule therefore uses Home Assistant's distinctive login-flow path,
-Vaultwarden's login path, and Jellyfin's password-login path, and applies to
+rate-limit rule therefore uses Home Assistant's distinctive login-flow path
+and Jellyfin's password-login path, and applies to
 those paths across the `<your-domain>` zone. It intentionally excludes
 `/auth/token`, `/api`, WebSocket traffic, and `/api/alexa/smart_home` so normal
 companion-app, OAuth, and Alexa operation is unaffected.
@@ -496,11 +492,11 @@ In the UniFi Network application, add a local DNS record/host override:
 
 ```text
 homeassistant.<your-domain> -> 192.168.178.10
-vault.<your-domain>         -> 192.168.178.10
 ```
 
-The Vaultwarden admin panel (`/admin`) is blocked at the Cloudflare edge, so it
-is usable only through this LAN path.
+Vaultwarden needs no override: `vault.<your-domain>` already resolves to the
+node through ExternalDNS, so the web vault, Bitwarden sync, and `/admin` work
+only on the LAN or through the UniFi VPN.
 
 Jellyfin needs no override: `jellyfin.<your-domain>` already resolves to the
 node, and only `jellyfin-remote.<your-domain>` uses the tunnel. In the Jellyfin
@@ -618,7 +614,7 @@ shows the old name, delete the device in the Alexa app and discover again.
 - Inspect Lambda logs without dumping events:
   `aws logs tail /aws/lambda/home-assistant-alexa --region eu-west-1`.
 - To roll back to LAN-only access, disable the Alexa development skill and set
-  `publish_dns=false`. This also unpublishes Vaultwarden and
-  `jellyfin-remote`, which share the switch. Do not restore an inbound port forward.
+  `publish_dns=false`. This also unpublishes `jellyfin-remote`, which
+  shares the switch. Do not restore an inbound port forward.
 - Versioned S3 state permits recovery of a prior state object. Restore only
   after copying the current version and reviewing an OpenTofu plan.
