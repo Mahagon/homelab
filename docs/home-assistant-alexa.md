@@ -1,19 +1,24 @@
-# AWS Lambda architecture: Home Assistant remote access and Alexa
+# AWS Lambda architecture: Home Assistant and Alexa
 
 This is the active architecture. Alexa Smart Home requires the Lambda endpoint;
 the Lambda forwards directives through the protected outbound-only Cloudflare
 Tunnel. `infrastructure/opentofu/home-assistant-alexa/main` is the single
 OpenTofu root for this stack.
 
-This runbook publishes `homeassistant.<your-domain>` through an outbound-only
-Cloudflare Tunnel and connects a private German Alexa Smart Home skill through
-an AWS Lambda function. No inbound Home Assistant port is required on the UniFi
-gateway.
+This runbook connects a private German Alexa Smart Home skill to Home
+Assistant through an AWS Lambda function and an outbound-only Cloudflare
+Tunnel. No inbound Home Assistant port is required on the UniFi gateway.
 
-The Lambda and Amazon's account-linking service use a separate hostname,
-`alexa.<your-domain>`, on the same tunnel. Its edge rule admits only Amazon's
-networks (ASN 16509/14618) on `/api/alexa/smart_home` and `/auth/token`; every
-other request to it is blocked.
+The tunnel publishes Home Assistant only as `alexa.<your-domain>`. Its edge
+rule admits only Amazon's networks (ASN 16509/14618) on
+`/api/alexa/smart_home` (the Lambda) and `/auth/token` (account linking and
+token refresh); every other request to it is blocked.
+
+`homeassistant.<your-domain>` is LAN-only like Paperless: ExternalDNS publishes
+the node's private address and Traefik serves it. The UI, the Companion app and
+the skill's account-linking sign-in work on the LAN or through UniFi Teleport.
+Push notifications still reach the phone anywhere, because Home Assistant
+sends them outbound through the Companion app's push service.
 
 Vaultwarden is not published through the tunnel. `vault.<your-domain>` is
 LAN-only like Paperless: ExternalDNS publishes the node's private address and
@@ -303,33 +308,13 @@ required. If UniFi egress rules are restricted, allow the K3s node to reach
 Cloudflare on TCP/UDP 7844. Cloudflare edge IPs are intentionally not pinned
 because they change over time.
 
-## 7. Move the existing DNS record under OpenTofu
+## 7. Publish the Alexa DNS record
 
-First let Argo CD sync the ExternalDNS exclusion and confirm ExternalDNS is no
-longer reconciling `homeassistant.<your-domain>`.
+OpenTofu creates the proxied `alexa` CNAME targeting
+`<tunnel-id>.cfargotunnel.com` when the `PUBLISH_DNS` environment variable is
+`true`. ExternalDNS owns `homeassistant.<your-domain>` (an A record to the
+node's private address), so the two never compete for a name.
 
-Find the existing Home Assistant DNS record ID in the Cloudflare dashboard or
-API. With `TF_VAR_publish_dns=true`, import it into the counted resource:
-
-```bash
-cd infrastructure/opentofu/home-assistant-alexa/main
-export TF_VAR_cloudflare_account_id="<ACCOUNT_ID>"
-export TF_VAR_cloudflare_zone_id="<ZONE_ID>"
-export TF_VAR_home_assistant_domain="<YOUR_DOMAIN>"
-export TF_VAR_budget_email="<EMAIL>"
-export TF_VAR_publish_dns="true"
-read -rsp "Cloudflare OpenTofu token: " CLOUDFLARE_API_TOKEN; echo; export CLOUDFLARE_API_TOKEN
-
-tofu import 'cloudflare_dns_record.home_assistant[0]' '<ZONE_ID>/<DNS_RECORD_ID>'
-tofu plan -out dns-cutover.tfplan
-tofu apply dns-cutover.tfplan
-```
-
-The plan should replace the old A/AAAA record with a proxied CNAME targeting
-`<tunnel-id>.cfargotunnel.com`. Remove only the obsolete ExternalDNS ownership
-TXT record for this hostname after confirming that no other record uses it.
-
-For later deployments, set the `PUBLISH_DNS` environment variable to `true`.
 Changes to the main OpenTofu root or Lambda are applied automatically after
 both security jobs pass. To request an explicit main-branch deployment:
 
@@ -341,13 +326,14 @@ gh run watch --repo Mahagon/homelab
 Verify from a network outside the home:
 
 ```bash
+dig +short alexa.<your-domain>
 dig +short homeassistant.<your-domain>
-curl --fail-with-body https://homeassistant.<your-domain>/auth/authorize
-curl --include https://homeassistant.<your-domain>/api/
+curl --include https://alexa.<your-domain>/api/alexa/smart_home
 ```
 
-The API request without a token must return `401 Unauthorized`. Public DNS must
-not contain the home WAN address.
+The request must get Cloudflare's `403`, because it does not come from
+Amazon's networks. `homeassistant.<your-domain>` must resolve to the node's
+private address. Public DNS must not contain the home WAN address.
 
 ### Cloudflare edge hardening
 
@@ -370,10 +356,10 @@ rate-limit, cache-settings, and response-header phases. It configures:
 - blocking of common source-control, secret-file (`.env`, `.aws`, `.docker`,
   `.kube`, including nested `/<dir>/.env`), PHP, WordPress, phpMyAdmin, and
   Spring Actuator reconnaissance paths;
-- a Home Assistant geo allowlist (Germany, plus Amazon's ASNs only on
-  `/api/alexa/smart_home` and `/auth/token`, because anyone can rent an AWS
-  instance in any country). The same rule blocks everything on
-  `alexa.<your-domain>` except Amazon's ASNs on those two paths;
+- an Amazon-only rule for `alexa.<your-domain>`: everything is blocked except
+  Amazon's ASNs on `/api/alexa/smart_home` and `/auth/token`. The ASN alone is
+  not enough because anyone can rent an AWS instance, so it is combined with
+  the two paths;
 - a Jellyfin geo allowlist (Germany only, with no Amazon bypass);
 - in the same rule, Jellyfin's admin API on `jellyfin-remote`. The dashboard
   is a client-side route (`/web/#/dashboard`) that never reaches the edge, so
@@ -385,19 +371,17 @@ rate-limit, cache-settings, and response-header phases. It configures:
   rechecked after major upgrades or new plugins. Item metadata edits and Live TV
   timers are not covered because the Free plan has no regex matching.
   Administration works normally on `jellyfin.<your-domain>`;
-- the Free plan's single rate-limit rule: more than 10 requests to Home
-  Assistant's `/auth/login_flow` path or Jellyfin's `/Users/AuthenticateByName` path from one IP in 10
-  seconds causes a 10-second block;
+- the Free plan's single rate-limit rule: more than 10 requests to Jellyfin's
+  `/Users/AuthenticateByName` path from one IP in 10 seconds causes a
+  10-second block;
 - an explicit cache bypass for every response from each tunnel hostname; and
 - a one-year hostname-scoped HSTS header without `includeSubDomains` or preload,
   plus `X-Content-Type-Options: nosniff`.
 
 The Free plan does not make `Host` available in rate-limit expressions. The
-rate-limit rule therefore uses Home Assistant's distinctive login-flow path
-and Jellyfin's password-login path, and applies to
-those paths across the `<your-domain>` zone. It intentionally excludes
-`/auth/token`, `/api`, WebSocket traffic, and `/api/alexa/smart_home` so normal
-companion-app, OAuth, and Alexa operation is unaffected.
+rate-limit rule therefore uses Jellyfin's password-login path and applies to
+it across the `<your-domain>` zone. Home Assistant's login flow is not
+reachable through the tunnel, so it needs no rate limit at the edge.
 
 Each zone can have only one entry-point ruleset per phase, and OpenTofu treats
 each `cloudflare_ruleset` as the complete configuration for that phase. Before
@@ -421,31 +405,24 @@ Do not apply a plan that removes an unrelated existing rule. After applying,
 verify the protected paths and inspect sampled matches under **Security > Events**:
 
 ```bash
-curl --include http://homeassistant.<your-domain>/
-curl --include https://homeassistant.<your-domain>/.git/config
-curl --include --request TRACE https://homeassistant.<your-domain>/
-curl --include https://homeassistant.<your-domain>/api/
+curl --include http://alexa.<your-domain>/
+curl --include https://alexa.<your-domain>/.git/config
+curl --include --request TRACE https://alexa.<your-domain>/
+curl --include https://alexa.<your-domain>/api/
 ```
 
-The first three requests must be blocked by Cloudflare. The unauthenticated API
-request must still reach Home Assistant and return `401 Unauthorized`.
+All four requests must be blocked by Cloudflare.
 
 The `.git/config` probe matches the reconnaissance rule, so the `ip-bans` job
 bans the sending address for 24 hours. Your home IPv4 is exempt automatically,
 but only addresses in `IP_BAN_ALLOWLIST` are exempt over IPv6. Run the probe
 from home over IPv4 (`curl -4`), or delete the ban from the list afterwards.
 
-Check the successful API response headers as well:
-
-```bash
-curl --silent --dump-header - --output /dev/null \
-  https://homeassistant.<your-domain>/
-```
-
-The response must contain `Strict-Transport-Security: max-age=31536000`,
-`X-Content-Type-Options: nosniff`, and a `CF-Cache-Status` value other than
-`HIT`. Do not add `includeSubDomains` or preload until every hostname in the
-zone has been reviewed and a long-lived HTTPS commitment is intended.
+Only Amazon gets successful responses from `alexa.<your-domain>`; they carry
+`Strict-Transport-Security: max-age=31536000` and `X-Content-Type-Options:
+nosniff` and are never cached. Do not add `includeSubDomains` or preload until
+every hostname in the zone has been reviewed and a long-lived HTTPS commitment
+is intended.
 
 ### Zone-wide DNS and TLS controls
 
@@ -473,7 +450,7 @@ post-apply difference and continues to fail on every other kind of drift.
 
 ```bash
 dig DS <your-domain> @1.1.1.1 +dnssec
-dig homeassistant.<your-domain> @1.1.1.1 +dnssec
+dig alexa.<your-domain> @1.1.1.1 +dnssec
 ```
 
 If DNSSEC was already enabled manually, import it before applying:
@@ -494,13 +471,11 @@ provider. Enable it once under **Security > Settings > Client-side security**.
 
 ## 8. Preserve fast and resilient LAN access
 
-In the UniFi Network application, add a local DNS record/host override:
+Home Assistant needs no UniFi DNS override: `homeassistant.<your-domain>`
+resolves to the node through ExternalDNS. Remove an older UniFi host override
+for it if one exists.
 
-```text
-homeassistant.<your-domain> -> 192.168.178.10
-```
-
-Vaultwarden needs no override: `vault.<your-domain>` already resolves to the
+Vaultwarden needs no override either: `vault.<your-domain>` already resolves to the
 node through ExternalDNS, so the web vault, Bitwarden sync, and `/admin` work
 only on the LAN or through the UniFi VPN.
 
@@ -519,10 +494,6 @@ UI is unreachable, use `kubectl port-forward -n jellyfin deploy/jellyfin
 mobile data shows a public address and is treated as remote. Every Jellyfin
 account must have a strong password because Jellyfin has no built-in two-factor
 login.
-
-UniFi changes menu names between releases; look under Settings, DNS, or Local
-DNS Records. Confirm a LAN client resolves the node address while a mobile
-client with Wi-Fi disabled resolves Cloudflare.
 
 Verify that the UniFi Gateway has no WAN port-forward, destination NAT, or DMZ
 rule for ports 8123 or 443 to Home Assistant. Do not disable unrelated gateway
@@ -595,8 +566,9 @@ apply. Confirm the plan adds exactly one `aws_lambda_permission` whose
 `event_source_token` is that Skill ID.
 
 In Alexa mobile app, open **More → Skills & Games → Your Skills → Dev**, enable
-`Mein Zuhause`, and sign in using the dedicated Home Assistant user. Run device
-discovery.
+`Mein Zuhause`, and sign in using the dedicated Home Assistant user. The
+sign-in page is on the LAN-only hostname, so do this on the home Wi-Fi (or
+through Teleport). Run device discovery.
 
 Expected examples:
 
@@ -614,12 +586,14 @@ shows the old name, delete the device in the Alexa app and discover again.
 - Rotate the Cloudflare tunnel token by regenerating it, applying OpenTofu, and
   immediately rerunning `set-cloudflared-secret.sh`.
 - A `403` or account-linking loop usually means the client ID lacks the trailing
-  slash, HTTP Basic was selected, or Cloudflare Access was enabled.
+  slash, HTTP Basic was selected, Cloudflare Access was enabled, or Amazon
+  called `alexa.<your-domain>` from an ASN outside the allowlist (check
+  **Security > Events** for blocks on that hostname).
 - “No new devices found” commonly indicates the Lambda is outside `eu-west-1`,
   the Skill ID permission is missing, or Home Assistant rejected its YAML.
 - Inspect Lambda logs without dumping events:
   `aws logs tail /aws/lambda/home-assistant-alexa --region eu-west-1`.
-- To roll back to LAN-only access, disable the Alexa development skill and set
+- To take Alexa offline as well, disable the Alexa development skill and set
   `publish_dns=false`. This also unpublishes `jellyfin-remote`, which
   shares the switch. Do not restore an inbound port forward.
 - Versioned S3 state permits recovery of a prior state object. Restore only

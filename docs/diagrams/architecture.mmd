@@ -1,6 +1,6 @@
 flowchart TD
     Internet["Internet"] -->|HTTPS| Traefik
-    RemoteUsers["Remote users / Alexa"] -->|HTTPS| CloudflareTunnel["Cloudflare Tunnel"]
+    RemoteUsers["Alexa (Amazon only)"] -->|HTTPS| CloudflareTunnel["Cloudflare Tunnel"]
     Git["Git repository"] -->|GitOps| ArgoCD
     ExternalDNS -->|A records| Cloudflare["Cloudflare DNS"]
     CertManager -->|DNS-01 challenge| Cloudflare

@@ -151,7 +151,7 @@ The `grafana-cloud-credentials` secret must include the OTLP/gRPC `OTLP_URL`
 the bootstrap script to add missing OTLP fields to an existing secret; existing
 metrics and logs credentials are preserved.
 
-For outbound-only Home Assistant remote access and the private German Alexa
+For the outbound-only Alexa tunnel and the private German Alexa
 integration, follow [docs/home-assistant-alexa.md](docs/home-assistant-alexa.md).
 The associated cost-aware CIS evidence and exceptions are documented in
 [docs/security-compliance.md](docs/security-compliance.md).
@@ -214,17 +214,17 @@ kubectl run restic-restore -n backup --rm -it --restart=Never \
 
 ## Service URLs (after deployment)
 
-| Service        | URL                                    |
-| -------------- | -------------------------------------- |
-| ArgoCD         | `https://argocd.<your-domain>`         |
-| Home Assistant | `https://homeassistant.<your-domain>`  |
-| Forgejo        | `https://git.<your-domain>` (LAN only) |
-| Jellyfin       | `https://jellyfin.<your-domain>` (LAN) |
-| Paperless-ngx  | `https://paperless.<your-domain>`      |
-| Vaultwarden    | `https://vault.<your-domain>` (LAN)    |
-| PostgreSQL     | Internal only (ClusterIP on port 5432) |
-| Redis          | Internal only (ClusterIP on port 6379) |
+| Service        | URL                                         |
+| -------------- | ------------------------------------------- |
+| ArgoCD         | `https://argocd.<your-domain>`              |
+| Home Assistant | `https://homeassistant.<your-domain>` (LAN) |
+| Forgejo        | `https://git.<your-domain>` (LAN only)      |
+| Jellyfin       | `https://jellyfin.<your-domain>` (LAN)      |
+| Paperless-ngx  | `https://paperless.<your-domain>`           |
+| Vaultwarden    | `https://vault.<your-domain>` (LAN)         |
+| PostgreSQL     | Internal only (ClusterIP on port 5432)      |
+| Redis          | Internal only (ClusterIP on port 6379)      |
 
-Home Assistant is also reachable from the internet through the
-Cloudflare Tunnel, and Jellyfin through the separate
+Only Alexa reaches Home Assistant from the internet, through the Amazon-only
+`alexa.<your-domain>` tunnel hostname, and Jellyfin through the separate
 `https://jellyfin-remote.<your-domain>` hostname; see [docs/home-assistant-alexa.md](docs/home-assistant-alexa.md).
