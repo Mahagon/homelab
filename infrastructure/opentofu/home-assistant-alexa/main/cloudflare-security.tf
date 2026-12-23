@@ -1,10 +1,7 @@
 locals {
   home_assistant_waf_scope = "(http.host eq \"${local.home_assistant_hostname}\")"
-  vaultwarden_waf_scope    = "(http.host eq \"${local.vaultwarden_hostname}\")"
   jellyfin_waf_scope       = "(http.host eq \"${local.jellyfin_hostname}\")"
-  tunnel_waf_scope         = "(http.host in {\"${local.home_assistant_hostname}\" \"${local.vaultwarden_hostname}\" \"${local.jellyfin_hostname}\"})"
-  # Vaultwarden and Jellyfin share one geo rule, so they share one allowlist.
-  geo_allowlist_scope = "(http.host in {\"${local.vaultwarden_hostname}\" \"${local.jellyfin_hostname}\"})"
+  tunnel_waf_scope         = "(http.host in {\"${local.home_assistant_hostname}\" \"${local.jellyfin_hostname}\"})"
 
   home_assistant_allowed_countries = ["DE"]
   # Alexa directives come from the eu-west-1 Lambda (IE) and account linking
@@ -94,10 +91,9 @@ resource "cloudflare_ruleset" "cloudflare_managed_waf" {
 }
 
 # This entry-point ruleset adds custom controls that are safe for Home Assistant's
-# browser, companion-app, WebSocket, OAuth, and Alexa traffic, for the
-# Vaultwarden web vault and Bitwarden clients, and for the Jellyfin web and
-# native clients. The Free plan permits five custom rules, so the Vaultwarden
-# and Jellyfin geo blocks and both admin-surface blocks share one rule.
+# browser, companion-app, WebSocket, OAuth, and Alexa traffic, and for the
+# Jellyfin web and native clients. Vaultwarden is LAN-only (ExternalDNS), so it
+# has no edge rules. The Jellyfin geo block and admin-API block share one rule.
 resource "cloudflare_ruleset" "home_assistant_custom_waf" {
   zone_id     = var.cloudflare_zone_id
   name        = "Home Assistant custom WAF controls"
@@ -138,8 +134,8 @@ resource "cloudflare_ruleset" "home_assistant_custom_waf" {
     },
     {
       ref         = "geo_allowlist_and_admin_surfaces"
-      description = "Block Vaultwarden and Jellyfin traffic from outside allowed countries and all public Vaultwarden admin-panel and Jellyfin admin-API requests"
-      expression  = "(${local.geo_allowlist_scope} and not (ip.src.country in {${join(" ", [for c in local.geo_allowed_countries : "\"${c}\""])}})) or (${local.vaultwarden_waf_scope} and (lower(http.request.uri.path) eq \"/admin\" or starts_with(lower(http.request.uri.path), \"/admin/\"))) or (${local.jellyfin_waf_scope} and (${local.jellyfin_admin_paths}))"
+      description = "Block Jellyfin traffic from outside allowed countries and all public Jellyfin admin-API requests"
+      expression  = "${local.jellyfin_waf_scope} and (not (ip.src.country in {${join(" ", [for c in local.geo_allowed_countries : "\"${c}\""])}}) or (${local.jellyfin_admin_paths}))"
       action      = "block"
       enabled     = true
     }
@@ -159,22 +155,22 @@ resource "cloudflare_list" "ip_bans" {
 
 # The Free plan permits one rate-limiting rule, a ten-second counting period,
 # and IP-based counting. Host is not an available Free-plan rate expression
-# field, so this uses Home Assistant's distinctive login-flow path,
-# Vaultwarden's login path, and Jellyfin's password login path (listed in both
+# field, so this uses Home Assistant's distinctive login-flow path and
+# Jellyfin's password login path (listed in both
 # casings because Jellyfin routes are case-insensitive). It does not include
 # /auth/token, /api, WebSocket, or Alexa directive traffic.
 resource "cloudflare_ruleset" "home_assistant_rate_limit" {
   zone_id     = var.cloudflare_zone_id
   name        = "Home Assistant authentication rate limit"
-  description = "Free-plan per-IP protection for Home Assistant, Vaultwarden, and Jellyfin login requests."
+  description = "Free-plan per-IP protection for Home Assistant and Jellyfin login requests."
   kind        = "zone"
   phase       = "http_ratelimit"
 
   rules = [
     {
       ref         = "rate_limit_home_assistant_login_flow"
-      description = "Block an IP after more than 10 Home Assistant, Vaultwarden, or Jellyfin login requests in 10 seconds"
-      expression  = "(http.request.uri.path eq \"/auth/login_flow\" or starts_with(http.request.uri.path, \"/auth/login_flow/\") or http.request.uri.path eq \"/identity/connect/token\" or http.request.uri.path in {\"/Users/AuthenticateByName\" \"/users/authenticatebyname\"})"
+      description = "Block an IP after more than 10 Home Assistant or Jellyfin login requests in 10 seconds"
+      expression  = "(http.request.uri.path eq \"/auth/login_flow\" or starts_with(http.request.uri.path, \"/auth/login_flow/\") or http.request.uri.path in {\"/Users/AuthenticateByName\" \"/users/authenticatebyname\"})"
       action      = "block"
       enabled     = true
       ratelimit = {
@@ -187,7 +183,7 @@ resource "cloudflare_ruleset" "home_assistant_rate_limit" {
   ]
 }
 
-# Home Assistant, Vaultwarden, and Jellyfin are authenticated and stateful. Explicitly bypassing the edge
+# Home Assistant and Jellyfin are authenticated and stateful. Explicitly bypassing the edge
 # cache prevents a future origin-header change from making any response cache
 # eligible, including API and authentication responses.
 resource "cloudflare_ruleset" "home_assistant_cache" {
@@ -209,16 +205,6 @@ resource "cloudflare_ruleset" "home_assistant_cache" {
       }
     },
     {
-      ref         = "bypass_vaultwarden_cache"
-      description = "Bypass Cloudflare cache for every Vaultwarden response"
-      expression  = local.vaultwarden_waf_scope
-      action      = "set_cache_settings"
-      enabled     = true
-      action_parameters = {
-        cache = false
-      }
-    },
-    {
       ref         = "bypass_jellyfin_cache"
       description = "Bypass Cloudflare cache for every Jellyfin response"
       expression  = local.jellyfin_waf_scope
@@ -232,7 +218,7 @@ resource "cloudflare_ruleset" "home_assistant_cache" {
 }
 
 # The 30-day HSTS trial ran without problems, so the lifetime is now one year.
-# includeSubDomains and preload stay off because this module owns only three
+# includeSubDomains and preload stay off because this module owns only two
 # zone hostnames.
 resource "cloudflare_ruleset" "home_assistant_response_headers" {
   zone_id     = var.cloudflare_zone_id
@@ -246,25 +232,6 @@ resource "cloudflare_ruleset" "home_assistant_response_headers" {
       ref         = "home_assistant_security_headers"
       description = "Set HSTS and disable MIME content sniffing for Home Assistant"
       expression  = local.home_assistant_waf_scope
-      action      = "rewrite"
-      enabled     = true
-      action_parameters = {
-        headers = {
-          "strict-transport-security" = {
-            operation = "set"
-            value     = local.hsts_header
-          }
-          "x-content-type-options" = {
-            operation = "set"
-            value     = "nosniff"
-          }
-        }
-      }
-    },
-    {
-      ref         = "vaultwarden_security_headers"
-      description = "Set HSTS and disable MIME content sniffing for Vaultwarden"
-      expression  = local.vaultwarden_waf_scope
       action      = "rewrite"
       enabled     = true
       action_parameters = {
