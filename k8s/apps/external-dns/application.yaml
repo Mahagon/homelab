@@ -19,7 +19,6 @@ spec:
           domainFilters:
             - ${DOMAIN}
           excludeDomains:
-            - jellyfin-remote.${DOMAIN}
           env:
             - name: CF_API_TOKEN
               valueFrom:

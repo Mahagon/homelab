@@ -226,5 +226,4 @@ kubectl run restic-restore -n backup --rm -it --restart=Never \
 | Redis          | Internal only (ClusterIP on port 6379)      |
 
 Only Alexa reaches Home Assistant from the internet, through the Amazon-only
-`alexa.<your-domain>` tunnel hostname, and Jellyfin through the separate
-`https://jellyfin-remote.<your-domain>` hostname; see [docs/home-assistant-alexa.md](docs/home-assistant-alexa.md).
+`alexa.<your-domain>` tunnel hostname; see [docs/home-assistant-alexa.md](docs/home-assistant-alexa.md).
