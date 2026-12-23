@@ -90,7 +90,7 @@ data:
                   - unknown
                   - unavailable
           - type: entity
-            entity: sensor.total_dc_power
+            entity: sensor.sh5_0rt_v112_total_pv_input_power
             name: Solar
             icon: mdi:solar-power-variant
             color: amber
@@ -98,7 +98,7 @@ data:
             show_state: true
             show_icon: true
           - type: entity
-            entity: sensor.battery_level
+            entity: sensor.sh5_0rt_v112_battery_level
             name: Akku
             icon: mdi:home-battery
             color: green
@@ -106,7 +106,7 @@ data:
             show_state: true
             show_icon: true
           - type: entity
-            entity: sensor.load_power
+            entity: sensor.sh5_0rt_v112_load_power
             name: Verbrauch
             icon: mdi:home-lightning-bolt
             color: blue
@@ -114,7 +114,7 @@ data:
             show_state: true
             show_icon: true
           - type: entity
-            entity: sensor.import_power
+            entity: sensor.sh5_0rt_v112_import_power
             name: Netzbezug
             icon: mdi:transmission-tower-import
             color: red
@@ -123,10 +123,10 @@ data:
             show_icon: true
             visibility:
               - condition: numeric_state
-                entity: sensor.import_power
+                entity: sensor.sh5_0rt_v112_import_power
                 above: 50
           - type: entity
-            entity: sensor.export_power
+            entity: sensor.sh5_0rt_v112_export_power
             name: Einspeisung
             icon: mdi:transmission-tower-export
             color: teal
@@ -135,7 +135,7 @@ data:
             show_icon: true
             visibility:
               - condition: numeric_state
-                entity: sensor.export_power
+                entity: sensor.sh5_0rt_v112_export_power
                 above: 50
           - type: entity
             entity: sensor.paperless_dokumente_im_posteingang
@@ -322,21 +322,21 @@ data:
                   navigation_path: /dashboard-zuhause/energie
                 badges:
                   - type: entity
-                    entity: sensor.daily_pv_generation
+                    entity: sensor.sh5_0rt_v112_daily_pv_generation
                     name: Erzeugt
                     icon: mdi:solar-power-variant
                     color: amber
                     show_state: true
                     show_icon: true
                   - type: entity
-                    entity: sensor.daily_consumed_energy
+                    entity: sensor.sh5_0rt_v112_daily_consumed_energy
                     name: Verbraucht
                     icon: mdi:home-lightning-bolt
                     color: blue
                     show_state: true
                     show_icon: true
               - type: tile
-                entity: sensor.total_dc_power
+                entity: sensor.sh5_0rt_v112_total_pv_input_power
                 name: Photovoltaik
                 icon: mdi:solar-power-variant
                 color: amber
@@ -344,7 +344,7 @@ data:
                   - type: trend-graph
                     hours_to_show: 24
               - type: tile
-                entity: sensor.load_power
+                entity: sensor.sh5_0rt_v112_load_power
                 name: Hausverbrauch
                 icon: mdi:home-lightning-bolt
                 color: blue
@@ -352,7 +352,7 @@ data:
                   - type: trend-graph
                     hours_to_show: 24
               - type: tile
-                entity: sensor.battery_level
+                entity: sensor.sh5_0rt_v112_battery_level
                 name: Batteriespeicher
                 icon: mdi:home-battery
                 color: green
@@ -363,30 +363,30 @@ data:
                 grid_options:
                   columns: 12
               - type: tile
-                entity: sensor.battery_charging_power
+                entity: sensor.sh5_0rt_v112_battery_charging_power
                 name: Akku lädt
                 icon: mdi:battery-charging
                 color: green
                 visibility:
                   - condition: numeric_state
-                    entity: sensor.battery_charging_power
+                    entity: sensor.sh5_0rt_v112_battery_charging_power
                     above: 0
               - type: tile
-                entity: sensor.battery_discharging_power
+                entity: sensor.sh5_0rt_v112_battery_discharging_power
                 name: Akku entlädt
                 icon: mdi:battery-arrow-down
                 color: orange
                 visibility:
                   - condition: numeric_state
-                    entity: sensor.battery_discharging_power
+                    entity: sensor.sh5_0rt_v112_battery_discharging_power
                     above: 0
               - type: tile
-                entity: sensor.import_power
+                entity: sensor.sh5_0rt_v112_import_power
                 name: Netzbezug
                 icon: mdi:transmission-tower-import
                 color: red
               - type: tile
-                entity: sensor.export_power
+                entity: sensor.sh5_0rt_v112_export_power
                 name: Einspeisung
                 icon: mdi:transmission-tower-export
                 color: teal
@@ -963,7 +963,7 @@ data:
                 heading: Batteriespeicher
                 icon: mdi:home-battery
               - type: gauge
-                entity: sensor.battery_level
+                entity: sensor.sh5_0rt_v112_battery_level
                 name: Ladestand
                 min: 0
                 max: 100
@@ -975,22 +975,22 @@ data:
                 grid_options:
                   columns: full
               - type: tile
-                entity: sensor.battery_charging_power
+                entity: sensor.sh5_0rt_v112_battery_charging_power
                 name: Laden
                 icon: mdi:battery-charging
                 color: green
               - type: tile
-                entity: sensor.battery_discharging_power
+                entity: sensor.sh5_0rt_v112_battery_discharging_power
                 name: Entladen
                 icon: mdi:battery-arrow-down
                 color: orange
               - type: tile
-                entity: sensor.battery_temperature
+                entity: sensor.sh5_0rt_v112_battery_temperature
                 name: Batterie
                 icon: mdi:thermometer
                 color: amber
               - type: tile
-                entity: sensor.inverter_temperature
+                entity: sensor.sh5_0rt_v112_device_temperature
                 name: Wechselrichter
                 icon: mdi:thermometer
                 color: amber
@@ -1000,7 +1000,7 @@ data:
                 heading: Live-Leistung
                 icon: mdi:flash
               - type: tile
-                entity: sensor.total_dc_power
+                entity: sensor.sh5_0rt_v112_total_pv_input_power
                 name: Photovoltaik
                 icon: mdi:solar-power-variant
                 color: amber
@@ -1010,7 +1010,7 @@ data:
                 grid_options:
                   columns: 12
               - type: tile
-                entity: sensor.load_power
+                entity: sensor.sh5_0rt_v112_load_power
                 name: Hausverbrauch
                 icon: mdi:home-lightning-bolt
                 color: blue
@@ -1020,7 +1020,7 @@ data:
                 grid_options:
                   columns: 12
               - type: tile
-                entity: sensor.import_power
+                entity: sensor.sh5_0rt_v112_import_power
                 name: Netzbezug
                 icon: mdi:transmission-tower-import
                 color: red
@@ -1028,7 +1028,7 @@ data:
                   - type: trend-graph
                     hours_to_show: 24
               - type: tile
-                entity: sensor.export_power
+                entity: sensor.sh5_0rt_v112_export_power
                 name: Einspeisung
                 icon: mdi:transmission-tower-export
                 color: teal
@@ -1045,13 +1045,13 @@ data:
                 title: Leistung (24 h)
                 hours_to_show: 24
                 entities:
-                  - entity: sensor.total_dc_power
+                  - entity: sensor.sh5_0rt_v112_total_pv_input_power
                     name: Photovoltaik
-                  - entity: sensor.load_power
+                  - entity: sensor.sh5_0rt_v112_load_power
                     name: Hausverbrauch
-                  - entity: sensor.import_power
+                  - entity: sensor.sh5_0rt_v112_import_power
                     name: Netzbezug
-                  - entity: sensor.export_power
+                  - entity: sensor.sh5_0rt_v112_export_power
                     name: Einspeisung
                 grid_options:
                   columns: full
@@ -1063,13 +1063,13 @@ data:
                 stat_types:
                   - change
                 entities:
-                  - entity: sensor.total_pv_generation
+                  - entity: sensor.sh5_0rt_v112_total_pv_generation
                     name: Erzeugung
-                  - entity: sensor.total_consumed_energy
+                  - entity: sensor.sh5_0rt_v112_total_consumed_energy
                     name: Verbrauch
-                  - entity: sensor.total_imported_energy
+                  - entity: sensor.sh5_0rt_v112_total_imported_energy
                     name: Netzbezug
-                  - entity: sensor.total_exported_energy
+                  - entity: sensor.sh5_0rt_v112_total_exported_energy
                     name: Einspeisung
                 grid_options:
                   columns: full
