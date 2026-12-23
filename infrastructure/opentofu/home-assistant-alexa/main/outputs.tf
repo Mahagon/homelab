@@ -31,12 +31,6 @@ output "public_hostname" {
   sensitive   = true
 }
 
-output "vaultwarden_hostname" {
-  description = "Vaultwarden hostname published through the tunnel."
-  value       = local.vaultwarden_hostname
-  sensitive   = true
-}
-
 output "jellyfin_hostname" {
   description = "Jellyfin remote-access hostname published through the tunnel."
   value       = local.jellyfin_hostname

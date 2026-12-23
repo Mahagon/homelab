@@ -20,7 +20,6 @@ spec:
             - ${DOMAIN}
           excludeDomains:
             - homeassistant.${DOMAIN}
-            - vault.${DOMAIN}
             - jellyfin-remote.${DOMAIN}
           env:
             - name: CF_API_TOKEN

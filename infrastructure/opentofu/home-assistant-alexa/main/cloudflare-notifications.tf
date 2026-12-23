@@ -1,6 +1,6 @@
 # Free-plan Cloudflare notifications, sent to the same address as the Grafana
-# backup alerts. The tunnel alert matters most: Home Assistant, Alexa,
-# Vaultwarden, and Jellyfin all go dark when the connector is down. Leaving
+# backup alerts. The tunnel alert matters most: Home Assistant, Alexa, and
+# Jellyfin all go dark when the connector is down. Leaving
 # new_status unset also reports the recovery to healthy.
 resource "cloudflare_notification_policy" "tunnel_health" {
   account_id  = var.cloudflare_account_id
