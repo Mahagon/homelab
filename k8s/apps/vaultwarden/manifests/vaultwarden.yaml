@@ -110,12 +110,14 @@ spec:
           emptyDir:
             sizeLimit: 64Mi
 ---
-# No external-dns annotation: vault.${DOMAIN} is an OpenTofu-managed tunnel CNAME.
+# LAN-only: ExternalDNS publishes the node's private address, as for Paperless.
 apiVersion: v1
 kind: Service
 metadata:
   name: vaultwarden
   namespace: vaultwarden
+  annotations:
+    external-dns.kubernetes.io/hostname: vault.${DOMAIN}
 spec:
   selector:
     app: vaultwarden
