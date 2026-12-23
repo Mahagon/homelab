@@ -92,7 +92,7 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = length(cloudflare_dns_record.alexa) == 0 && length(cloudflare_dns_record.jellyfin) == 0
+    condition     = length(cloudflare_dns_record.alexa) == 0
     error_message = "DNS must remain unpublished during the initial connector deployment."
   }
 
@@ -107,13 +107,13 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = length(cloudflare_ruleset.home_assistant_custom_waf.rules) == 5 && alltrue([for rule in cloudflare_ruleset.home_assistant_custom_waf.rules : rule.action == "block" && rule.enabled && (strcontains(rule.expression, "http.host eq \"alexa.example.invalid\"") || strcontains(rule.expression, "http.host eq \"jellyfin-remote.example.invalid\"") || strcontains(rule.expression, "http.host in {\"alexa.example.invalid\" \"jellyfin-remote.example.invalid\"}")) && !strcontains(rule.expression, "homeassistant.example.invalid") && !strcontains(rule.expression, "vault.example.invalid")])
-    error_message = "All custom WAF rules must block and remain scoped to the tunnel hostnames."
+    condition     = length(cloudflare_ruleset.home_assistant_custom_waf.rules) == 4 && alltrue([for rule in cloudflare_ruleset.home_assistant_custom_waf.rules : rule.action == "block" && rule.enabled && startswith(rule.expression, "(http.host eq \"alexa.example.invalid\") and ") && !strcontains(rule.expression, "jellyfin") && !strcontains(rule.expression, "homeassistant.example.invalid") && !strcontains(rule.expression, "vault.example.invalid")])
+    error_message = "All custom WAF rules must block and remain scoped to the alexa hostname."
   }
 
   assert {
-    condition     = cloudflare_ruleset.home_assistant_custom_waf.rules[1].expression == "(http.host in {\"alexa.example.invalid\" \"jellyfin-remote.example.invalid\"}) and ((http.request.method in {\"CONNECT\" \"TRACE\" \"TRACK\"}) or (ip.src in $homelab_ip_bans and not (ip.src.asnum in {16509 14618} and http.request.uri.path in {\"/api/alexa/smart_home\" \"/auth/token\"})))"
-    error_message = "The unsafe-method rule must also block the ban list on every tunnel hostname, except Amazon's Alexa traffic."
+    condition     = cloudflare_ruleset.home_assistant_custom_waf.rules[1].expression == "(http.host eq \"alexa.example.invalid\") and ((http.request.method in {\"CONNECT\" \"TRACE\" \"TRACK\"}) or (ip.src in $homelab_ip_bans and not (ip.src.asnum in {16509 14618} and http.request.uri.path in {\"/api/alexa/smart_home\" \"/auth/token\"})))"
+    error_message = "The unsafe-method rule must also block the ban list on the tunnel hostname, except Amazon's Alexa traffic."
   }
 
   assert {
@@ -132,18 +132,8 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = startswith(cloudflare_ruleset.home_assistant_custom_waf.rules[4].expression, "(http.host eq \"jellyfin-remote.example.invalid\") and (not (ip.src.country in {\"DE\"}) or (")
-    error_message = "Jellyfin must be limited to allowed countries with no Amazon bypass."
-  }
-
-  assert {
-    condition     = alltrue([for clause in ["starts_with(lower(http.request.uri.path), \"/plugins\")", "starts_with(lower(http.request.uri.path), \"/system/logs\")", "starts_with(lower(http.request.uri.path), \"/environment\")", "starts_with(lower(http.request.uri.path), \"/startup/\")", "starts_with(lower(http.request.uri.path), \"/users/new\")", "(starts_with(lower(http.request.uri.path), \"/system/configuration\") and http.request.method ne \"GET\")"] : strcontains(cloudflare_ruleset.home_assistant_custom_waf.rules[4].expression, clause)]) && !strcontains(cloudflare_ruleset.home_assistant_custom_waf.rules[4].expression, "\"/users/authenticatebyname\"") && length(cloudflare_ruleset.home_assistant_custom_waf.rules[4].expression) < 4096
-    error_message = "The Jellyfin admin API must be blocked at the edge without blocking login or streaming, within Cloudflare's 4096-character expression limit."
-  }
-
-  assert {
-    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.home_assistant.config.ingress[*].service == tolist(["http://home-assistant.home-assistant.svc.cluster.local:8123", "http://jellyfin.jellyfin.svc.cluster.local:8096", "http_status:404"])
-    error_message = "The tunnel must route only Home Assistant (alexa hostname) and Jellyfin, ending in the 404 catch-all; the Home Assistant UI and Vaultwarden are LAN-only."
+    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.home_assistant.config.ingress[*].service == tolist(["http://home-assistant.home-assistant.svc.cluster.local:8123", "http_status:404"])
+    error_message = "The tunnel must route only Home Assistant (alexa hostname), ending in the 404 catch-all; the Home Assistant UI, Vaultwarden, and Jellyfin are LAN-only."
   }
 
   assert {
@@ -152,38 +142,13 @@ run "secure_stack_without_skill" {
   }
 
   assert {
-    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.home_assistant.config.ingress[1].hostname == "jellyfin-remote.example.invalid"
-    error_message = "The Jellyfin origin must be bound to the jellyfin-remote hostname."
-  }
-
-  assert {
-    condition     = cloudflare_ruleset.home_assistant_rate_limit.kind == "zone" && cloudflare_ruleset.home_assistant_rate_limit.phase == "http_ratelimit" && length(cloudflare_ruleset.home_assistant_rate_limit.rules) == 1
-    error_message = "The Free plan permits one zone-level rate-limiting rule."
-  }
-
-  assert {
-    condition     = cloudflare_ruleset.home_assistant_rate_limit.rules[0].ratelimit.period == 10 && cloudflare_ruleset.home_assistant_rate_limit.rules[0].ratelimit.requests_per_period == 10 && cloudflare_ruleset.home_assistant_rate_limit.rules[0].ratelimit.mitigation_timeout == 10
-    error_message = "Authentication rate limiting must stay within the Cloudflare Free-plan limits."
-  }
-
-  assert {
-    condition     = strcontains(cloudflare_ruleset.home_assistant_rate_limit.rules[0].expression, "/Users/AuthenticateByName") && !strcontains(cloudflare_ruleset.home_assistant_rate_limit.rules[0].expression, "/auth/token") && !strcontains(cloudflare_ruleset.home_assistant_rate_limit.rules[0].expression, "/api")
-    error_message = "Rate limiting must protect Jellyfin logins without affecting OAuth token, Home Assistant API, or Alexa traffic."
-  }
-
-  assert {
     condition     = cloudflare_ruleset.home_assistant_cache.phase == "http_request_cache_settings" && cloudflare_ruleset.home_assistant_cache.rules[0].action == "set_cache_settings" && !cloudflare_ruleset.home_assistant_cache.rules[0].action_parameters.cache
     error_message = "Every Home Assistant response must bypass the Cloudflare cache."
   }
 
   assert {
-    condition     = cloudflare_ruleset.home_assistant_cache.rules[0].expression == "(http.host eq \"alexa.example.invalid\")" && cloudflare_ruleset.home_assistant_response_headers.rules[0].expression == "(http.host eq \"alexa.example.invalid\")"
+    condition     = length(cloudflare_ruleset.home_assistant_cache.rules) == 1 && length(cloudflare_ruleset.home_assistant_response_headers.rules) == 1 && cloudflare_ruleset.home_assistant_cache.rules[0].expression == "(http.host eq \"alexa.example.invalid\")" && cloudflare_ruleset.home_assistant_response_headers.rules[0].expression == "(http.host eq \"alexa.example.invalid\")"
     error_message = "The cache bypass and security headers must remain scoped to the alexa hostname."
-  }
-
-  assert {
-    condition     = length(cloudflare_ruleset.home_assistant_cache.rules) == 2 && cloudflare_ruleset.home_assistant_cache.rules[1].expression == "(http.host eq \"jellyfin-remote.example.invalid\")" && cloudflare_ruleset.home_assistant_cache.rules[1].action == "set_cache_settings" && !cloudflare_ruleset.home_assistant_cache.rules[1].action_parameters.cache
-    error_message = "Every Jellyfin response must bypass the Cloudflare cache."
   }
 
   assert {
@@ -194,11 +159,6 @@ run "secure_stack_without_skill" {
   assert {
     condition     = cloudflare_ruleset.home_assistant_response_headers.rules[0].action_parameters.headers["x-content-type-options"].value == "nosniff" && !strcontains(cloudflare_ruleset.home_assistant_response_headers.rules[0].action_parameters.headers["strict-transport-security"].value, "includeSubDomains") && !strcontains(cloudflare_ruleset.home_assistant_response_headers.rules[0].action_parameters.headers["strict-transport-security"].value, "preload")
     error_message = "Security headers must disable MIME sniffing without imposing HSTS on unrelated subdomains."
-  }
-
-  assert {
-    condition     = length(cloudflare_ruleset.home_assistant_response_headers.rules) == 2 && cloudflare_ruleset.home_assistant_response_headers.rules[1].expression == "(http.host eq \"jellyfin-remote.example.invalid\")" && cloudflare_ruleset.home_assistant_response_headers.rules[1].action_parameters.headers["strict-transport-security"].value == "max-age=31536000" && cloudflare_ruleset.home_assistant_response_headers.rules[1].action_parameters.headers["x-content-type-options"].value == "nosniff"
-    error_message = "Jellyfin responses must receive the same conservative HSTS and nosniff headers."
   }
 
   assert {
@@ -272,10 +232,6 @@ run "skill_and_dns_are_restricted" {
     error_message = "Alexa DNS must be a proxied CNAME."
   }
 
-  assert {
-    condition     = local.publish_jellyfin_remote ? (cloudflare_dns_record.jellyfin[0].proxied && cloudflare_dns_record.jellyfin[0].type == "CNAME" && cloudflare_dns_record.jellyfin[0].name == "jellyfin-remote") : length(cloudflare_dns_record.jellyfin) == 0
-    error_message = "Jellyfin DNS must be a proxied CNAME while remote access is enabled, and absent otherwise."
-  }
 }
 
 run "reject_wrong_region" {

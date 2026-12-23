@@ -1,9 +1,7 @@
 locals {
   # homeassistant.<domain> is LAN-only (ExternalDNS); the tunnel publishes Home
   # Assistant only as the alexa hostname.
-  alexa_waf_scope    = "(http.host eq \"${local.alexa_hostname}\")"
-  jellyfin_waf_scope = "(http.host eq \"${local.jellyfin_hostname}\")"
-  tunnel_waf_scope   = "(http.host in {\"${local.alexa_hostname}\" \"${local.jellyfin_hostname}\"})"
+  alexa_waf_scope = "(http.host eq \"${local.alexa_hostname}\")"
 
   # Alexa directives come from the eu-west-1 Lambda and token refreshes from
   # Amazon's token service (AS16509). The ASN check alone is not enough, since
@@ -19,12 +17,11 @@ locals {
   # creates it and runs on every later plan.
   ip_bans_list = format("$%s%s", cloudflare_list.ip_bans.name, substr(cloudflare_list.ip_bans.id, 0, 0))
 
-  geo_allowed_countries = ["DE"]
-
   # Secret-file, source-control, and CMS probes seen in the zone's security
-  # events. None of the tunnel services serve dotfiles, PHP, WordPress, or Spring
-  # Actuator paths. The suffixes catch nested variants (/backend/.env,
-  # /old/phpinfo.php) that Germany-hosted scanners get past the geo rules with.
+  # events. Home Assistant serves no dotfiles, PHP, WordPress, or Spring Actuator
+  # paths. The suffixes catch nested variants (/backend/.env, /old/phpinfo.php).
+  # The Amazon-only rule blocks these too, but this rule's hits feed the ip-bans
+  # recon job (k8s/apps/ip-bans), so it stays.
   recon_path_prefixes = ["/.git", "/.svn", "/.hg", "/.env", "/.aws", "/.docker", "/.kube", "/actuator", "/wp-", "/phpmyadmin"]
   recon_path_suffixes = ["/.env", ".php"]
   recon_paths = join(" or ", concat(
@@ -33,37 +30,9 @@ locals {
     ["${local.lower_path} eq \"/.ds_store\""],
   ))
 
-  # Jellyfin's dashboard is a client-side route (/web/#/dashboard) that never
-  # reaches the edge, so the admin API it calls is blocked instead. Derived from
-  # the RequiresElevation/FirstTimeSetupOrElevated operations in the 12.2
-  # OpenAPI spec (including installed plugins); recheck after major upgrades.
-  # Not covered: POST /Items/{id} (metadata edit) and Live TV timers, which
-  # cannot be matched by path without regex.
   hsts_header = "max-age=31536000"
 
   lower_path = "lower(http.request.uri.path)"
-  jellyfin_admin_path_prefixes = [
-    "/anidb", "/auth/", "/backup", "/devices", "/environment", "/episode/",
-    "/filetransformation", "/intros/", "/introskipper", "/items/remotesearch/apply",
-    "/items/remotesearch/person", "/library/mediafolders", "/library/physicalpaths",
-    "/library/refresh", "/library/virtualfolders", "/livetv/channelmapping",
-    "/livetv/listingproviders", "/livetv/tuner", "/mediasegmentsapi", "/packages",
-    "/plugins", "/repositories", "/scheduledtasks", "/skipbuttoncss", "/startup/",
-    "/system/activitylog", "/system/configuration/metadataoptions", "/system/info/storage",
-    "/system/logs", "/system/restart", "/system/shutdown", "/users/new",
-    "/videos/mergeversions", "/web/configurationpages",
-  ]
-  jellyfin_admin_item_subpaths = ["/contenttype", "/externalidinfos", "/metadataeditor", "/refresh", "/remoteimages/download"]
-  jellyfin_admin_paths = join(" or ", concat(
-    [for p in local.jellyfin_admin_path_prefixes : "starts_with(${local.lower_path}, \"${p}\")"],
-    [
-      "(starts_with(${local.lower_path}, \"/items/\") and (${join(" or ", [for s in local.jellyfin_admin_item_subpaths : "${local.lower_path} contains \"${s}\""])} or (${local.lower_path} contains \"/images/\" and http.request.method in {\"POST\" \"DELETE\"})))",
-      "(starts_with(${local.lower_path}, \"/system/configuration\") and http.request.method ne \"GET\")",
-      "(starts_with(${local.lower_path}, \"/users/\") and (${local.lower_path} contains \"/policy\" or http.request.method eq \"DELETE\"))",
-      "(starts_with(${local.lower_path}, \"/videos/\") and (${local.lower_path} contains \"/alternatesources\" or (${local.lower_path} contains \"/subtitles/\" and http.request.method eq \"DELETE\")))",
-      "(starts_with(${local.lower_path}, \"/branding/splashscreen\") and http.request.method ne \"GET\")",
-    ],
-  ))
 }
 
 # Cloudflare deploys its Free Managed Ruleset on Free zones by default; owning
@@ -91,15 +60,14 @@ resource "cloudflare_ruleset" "cloudflare_managed_waf" {
   ]
 }
 
-# This entry-point ruleset adds custom controls for the two tunnel hostnames:
-# alexa (Home Assistant's Alexa endpoints, Amazon only) and the Jellyfin web
-# and native clients. Home Assistant's UI and Vaultwarden are LAN-only
-# (ExternalDNS), so they have no edge rules. The Jellyfin geo block and
-# admin-API block share one rule.
+# This entry-point ruleset adds custom controls for the only tunnel hostname,
+# alexa (Home Assistant's Alexa endpoints, Amazon only). Home Assistant's UI,
+# Vaultwarden, and Jellyfin are LAN-only (ExternalDNS), so they have no edge
+# rules.
 resource "cloudflare_ruleset" "home_assistant_custom_waf" {
   zone_id     = var.cloudflare_zone_id
   name        = "Home Assistant custom WAF controls"
-  description = "Free-plan custom WAF controls scoped to the tunnel hostnames."
+  description = "Free-plan custom WAF controls scoped to the tunnel hostname."
   kind        = "zone"
   phase       = "http_request_firewall_custom"
 
@@ -107,23 +75,23 @@ resource "cloudflare_ruleset" "home_assistant_custom_waf" {
     {
       ref         = "home_assistant_https_only"
       description = "Block tunnel traffic on ports other than HTTPS 443"
-      expression  = "${local.tunnel_waf_scope} and (cf.edge.server_port ne 443)"
+      expression  = "${local.alexa_waf_scope} and (cf.edge.server_port ne 443)"
       action      = "block"
       enabled     = true
     },
     {
-      # The ban list shares this rule because all five Free-plan slots are used.
+      # The ban list shares this rule to keep a Free-plan slot spare.
       # Amazon's Alexa traffic is exempt: shared AWS addresses are reported often.
       ref         = "home_assistant_unsafe_methods"
-      description = "Block HTTP methods that the tunnel services never require, and temporarily banned IPs"
-      expression  = "${local.tunnel_waf_scope} and ((http.request.method in {\"CONNECT\" \"TRACE\" \"TRACK\"}) or (ip.src in ${local.ip_bans_list} and not ${local.amazon_alexa_traffic}))"
+      description = "Block HTTP methods that Home Assistant never requires, and temporarily banned IPs"
+      expression  = "${local.alexa_waf_scope} and ((http.request.method in {\"CONNECT\" \"TRACE\" \"TRACK\"}) or (ip.src in ${local.ip_bans_list} and not ${local.amazon_alexa_traffic}))"
       action      = "block"
       enabled     = true
     },
     {
       ref         = "home_assistant_reconnaissance_paths"
       description = "Block common source-control, secret-file, and unrelated CMS probes"
-      expression  = "${local.tunnel_waf_scope} and (${local.recon_paths})"
+      expression  = "${local.alexa_waf_scope} and (${local.recon_paths})"
       action      = "block"
       enabled     = true
     },
@@ -131,13 +99,6 @@ resource "cloudflare_ruleset" "home_assistant_custom_waf" {
       ref         = "alexa_amazon_only"
       description = "Block everything on the Alexa hostname except Amazon on the Alexa directive and token endpoints"
       expression  = "${local.alexa_waf_scope} and not ${local.amazon_alexa_traffic}"
-      action      = "block"
-      enabled     = true
-    },
-    {
-      ref         = "geo_allowlist_and_admin_surfaces"
-      description = "Block Jellyfin traffic from outside allowed countries and all public Jellyfin admin-API requests"
-      expression  = "${local.jellyfin_waf_scope} and (not (ip.src.country in {${join(" ", [for c in local.geo_allowed_countries : "\"${c}\""])}}) or (${local.jellyfin_admin_paths}))"
       action      = "block"
       enabled     = true
     }
@@ -155,37 +116,7 @@ resource "cloudflare_list" "ip_bans" {
   kind        = "ip"
 }
 
-# The Free plan permits one rate-limiting rule, a ten-second counting period,
-# and IP-based counting. Host is not an available Free-plan rate expression
-# field, so this uses Jellyfin's password login path (listed in both casings
-# because Jellyfin routes are case-insensitive). Home Assistant's login flow is
-# not reachable through the tunnel anymore; the alexa hostname only admits
-# Amazon on the Alexa endpoints.
-resource "cloudflare_ruleset" "home_assistant_rate_limit" {
-  zone_id     = var.cloudflare_zone_id
-  name        = "Home Assistant authentication rate limit"
-  description = "Free-plan per-IP protection for Jellyfin login requests."
-  kind        = "zone"
-  phase       = "http_ratelimit"
-
-  rules = [
-    {
-      ref         = "rate_limit_jellyfin_login"
-      description = "Block an IP after more than 10 Jellyfin login requests in 10 seconds"
-      expression  = "(http.request.uri.path in {\"/Users/AuthenticateByName\" \"/users/authenticatebyname\"})"
-      action      = "block"
-      enabled     = true
-      ratelimit = {
-        characteristics     = ["cf.colo.id", "ip.src"]
-        period              = 10
-        requests_per_period = 10
-        mitigation_timeout  = 10
-      }
-    }
-  ]
-}
-
-# Home Assistant (alexa hostname) and Jellyfin are authenticated and stateful. Explicitly bypassing the edge
+# Home Assistant is authenticated and stateful. Explicitly bypassing the edge
 # cache prevents a future origin-header change from making any response cache
 # eligible, including API and authentication responses.
 resource "cloudflare_ruleset" "home_assistant_cache" {
@@ -205,23 +136,13 @@ resource "cloudflare_ruleset" "home_assistant_cache" {
       action_parameters = {
         cache = false
       }
-    },
-    {
-      ref         = "bypass_jellyfin_cache"
-      description = "Bypass Cloudflare cache for every Jellyfin response"
-      expression  = local.jellyfin_waf_scope
-      action      = "set_cache_settings"
-      enabled     = true
-      action_parameters = {
-        cache = false
-      }
     }
   ]
 }
 
 # The 30-day HSTS trial ran without problems, so the lifetime is now one year.
-# includeSubDomains and preload stay off because this module owns only a few
-# zone hostnames.
+# includeSubDomains and preload stay off because this module owns only one
+# zone hostname.
 resource "cloudflare_ruleset" "home_assistant_response_headers" {
   zone_id     = var.cloudflare_zone_id
   name        = "Home Assistant security response headers"
@@ -234,25 +155,6 @@ resource "cloudflare_ruleset" "home_assistant_response_headers" {
       ref         = "home_assistant_security_headers"
       description = "Set HSTS and disable MIME content sniffing for Home Assistant"
       expression  = local.alexa_waf_scope
-      action      = "rewrite"
-      enabled     = true
-      action_parameters = {
-        headers = {
-          "strict-transport-security" = {
-            operation = "set"
-            value     = local.hsts_header
-          }
-          "x-content-type-options" = {
-            operation = "set"
-            value     = "nosniff"
-          }
-        }
-      }
-    },
-    {
-      ref         = "jellyfin_security_headers"
-      description = "Set HSTS and disable MIME content sniffing for Jellyfin"
-      expression  = local.jellyfin_waf_scope
       action      = "rewrite"
       enabled     = true
       action_parameters = {

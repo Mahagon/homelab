@@ -5,13 +5,6 @@ locals {
   # and token paths from Amazon's networks (cloudflare-security.tf).
   alexa_hostname = "alexa.${var.home_assistant_domain}"
   alexa_url      = "https://${local.alexa_hostname}"
-  # jellyfin.<domain> stays LAN-only (ExternalDNS, Traefik); this is the remote twin.
-  jellyfin_hostname = "jellyfin-remote.${var.home_assistant_domain}"
-  jellyfin_origin   = "http://jellyfin.jellyfin.svc.cluster.local:8096"
-  # Public Jellyfin is off (k8s/apps/jellyfin/manifests/networkpolicy.yaml), so
-  # its DNS record is withdrawn rather than left answering with 502s. The tunnel
-  # route and WAF rules stay; set this and the NetworkPolicy back to re-enable.
-  publish_jellyfin_remote = false
   common_tags = merge({
     ManagedBy   = "OpenTofu"
     Project     = "home-assistant-alexa"
@@ -176,16 +169,6 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "home_assistant" {
         }
       },
       {
-        hostname = local.jellyfin_hostname
-        service  = local.jellyfin_origin
-        origin_request = {
-          connect_timeout  = 10
-          tcp_keep_alive   = 30
-          http_host_header = local.jellyfin_hostname
-          no_tls_verify    = false
-        }
-      },
-      {
         service = "http_status:404"
       }
     ]
@@ -204,28 +187,16 @@ resource "cloudflare_dns_record" "alexa" {
   comment = "Home Assistant Alexa endpoints via the home-assistant-k3s Cloudflare Tunnel; managed by OpenTofu."
 }
 
-resource "cloudflare_dns_record" "jellyfin" {
-  count = var.publish_dns && local.publish_jellyfin_remote ? 1 : 0
-
-  zone_id = var.cloudflare_zone_id
-  name    = "jellyfin-remote"
-  content = "${cloudflare_zero_trust_tunnel_cloudflared.home_assistant.id}.cfargotunnel.com"
-  type    = "CNAME"
-  proxied = true
-  ttl     = 1
-  comment = "Jellyfin remote access via the home-assistant-k3s Cloudflare Tunnel; managed by OpenTofu."
-}
-
 check "tunnel_origin_contract" {
   assert {
-    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.home_assistant.config.ingress[*].service == tolist(["http://home-assistant.home-assistant.svc.cluster.local:8123", local.jellyfin_origin, "http_status:404"])
-    error_message = "The tunnel may only target Home Assistant (alexa hostname) and Jellyfin."
+    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.home_assistant.config.ingress[*].service == tolist(["http://home-assistant.home-assistant.svc.cluster.local:8123", "http_status:404"])
+    error_message = "The tunnel may only target Home Assistant (alexa hostname)."
   }
 }
 
 check "dns_targets_tunnel" {
   assert {
-    condition     = !var.publish_dns || alltrue([for record in concat(cloudflare_dns_record.alexa, cloudflare_dns_record.jellyfin) : record.content == "${cloudflare_zero_trust_tunnel_cloudflared.home_assistant.id}.cfargotunnel.com"])
+    condition     = !var.publish_dns || alltrue([for record in cloudflare_dns_record.alexa : record.content == "${cloudflare_zero_trust_tunnel_cloudflared.home_assistant.id}.cfargotunnel.com"])
     error_message = "The public DNS records must target the managed tunnel."
   }
 }
