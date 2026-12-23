@@ -27,6 +27,18 @@ meter readings with `utility_meter` and rounding template sensors. The start
 view shows gas and water in their own sections next to Strom: today's use as a
 heading badge and the flow with a 24 h trend.
 
+## Sungrow inverter
+
+The Sungrow SH5.0RT-V112 and its battery come in through the `Sungrow Modbus`
+integration (`sungrow_modbus`), installed from
+[mkaiser/Sungrow-SHx-Inverter-Modbus-Home-Assistant](https://github.com/mkaiser/Sungrow-SHx-Inverter-Modbus-Home-Assistant)
+through the built-in Marketplace and set up in the UI, so neither lives in this
+repo. It talks Modbus TCP to the inverter's own LAN port. It replaced the
+`modbus_sungrow.yaml` YAML package, and its entities took over the package's
+entity ids, so history, long-term statistics and the Energy dashboard carried
+on. Only one Modbus client may poll the inverter, so don't add the YAML package
+back while the integration is set up.
+
 ## Office light
 
 The office lamp (`light.licht_4`, Tuya via localtuya) is wired behind a Shelly
