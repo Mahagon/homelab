@@ -585,6 +585,10 @@ shows the old name, delete the device in the Alexa app and discover again.
 
 - Rotate the Cloudflare tunnel token by regenerating it, applying OpenTofu, and
   immediately rerunning `set-cloudflared-secret.sh`.
+- Changing the Access-token URL only affects new links: Amazon keeps refreshing
+  existing links at the old URL until the skill is relinked (the console says
+  so under the field). Keep the old URL reachable until you have disabled and
+  re-enabled the skill in the Alexa app (on the home Wi-Fi), then remove it.
 - A `403` or account-linking loop usually means the client ID lacks the trailing
   slash, HTTP Basic was selected, Cloudflare Access was enabled, or Amazon
   called `alexa.<your-domain>` from an ASN outside the allowlist (check
