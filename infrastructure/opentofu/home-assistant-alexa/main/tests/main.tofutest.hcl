@@ -228,7 +228,7 @@ run "skill_and_dns_are_restricted" {
   }
 
   assert {
-    condition     = cloudflare_dns_record.alexa[0].proxied && cloudflare_dns_record.alexa[0].type == "CNAME" && cloudflare_dns_record.alexa[0].name == "alexa"
+    condition     = cloudflare_dns_record.alexa[0].proxied && cloudflare_dns_record.alexa[0].type == "CNAME" && cloudflare_dns_record.alexa[0].name == "alexa.example.invalid"
     error_message = "Alexa DNS must be a proxied CNAME."
   }
 
