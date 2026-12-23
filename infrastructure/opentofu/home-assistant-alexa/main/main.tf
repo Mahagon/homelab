@@ -179,7 +179,7 @@ resource "cloudflare_dns_record" "alexa" {
   count = var.publish_dns ? 1 : 0
 
   zone_id = var.cloudflare_zone_id
-  name    = "alexa"
+  name    = local.alexa_hostname
   content = "${cloudflare_zero_trust_tunnel_cloudflared.home_assistant.id}.cfargotunnel.com"
   type    = "CNAME"
   proxied = true
