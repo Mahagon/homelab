@@ -1,7 +1,10 @@
 locals {
   home_assistant_waf_scope = "(http.host eq \"${local.home_assistant_hostname}\")"
-  jellyfin_waf_scope       = "(http.host eq \"${local.jellyfin_hostname}\")"
-  tunnel_waf_scope         = "(http.host in {\"${local.home_assistant_hostname}\" \"${local.jellyfin_hostname}\"})"
+  alexa_waf_scope          = "(http.host eq \"${local.alexa_hostname}\")"
+  # Both hostnames reach Home Assistant, so they share its cache and header rules.
+  home_assistant_hosts_scope = "(http.host in {\"${local.home_assistant_hostname}\" \"${local.alexa_hostname}\"})"
+  jellyfin_waf_scope         = "(http.host eq \"${local.jellyfin_hostname}\")"
+  tunnel_waf_scope           = "(http.host in {\"${local.home_assistant_hostname}\" \"${local.alexa_hostname}\" \"${local.jellyfin_hostname}\"})"
 
   home_assistant_allowed_countries = ["DE"]
   # Alexa directives come from the eu-west-1 Lambda (IE) and account linking
@@ -126,9 +129,10 @@ resource "cloudflare_ruleset" "home_assistant_custom_waf" {
       enabled     = true
     },
     {
+      # The alexa hostname admits nothing but Amazon on the two Alexa endpoints.
       ref         = "home_assistant_geo_allowlist"
-      description = "Block Home Assistant traffic from outside allowed countries, except Amazon (Alexa) on the Alexa endpoints"
-      expression  = "${local.home_assistant_waf_scope} and not (ip.src.country in {${join(" ", [for c in local.home_assistant_allowed_countries : "\"${c}\""])}}) and not ${local.amazon_alexa_traffic}"
+      description = "Block Home Assistant traffic from outside allowed countries and all non-Amazon traffic on the Alexa hostname, except Amazon (Alexa) on the Alexa endpoints"
+      expression  = "((${local.home_assistant_waf_scope} and not (ip.src.country in {${join(" ", [for c in local.home_assistant_allowed_countries : "\"${c}\""])}})) or ${local.alexa_waf_scope}) and not ${local.amazon_alexa_traffic}"
       action      = "block"
       enabled     = true
     },
@@ -197,7 +201,7 @@ resource "cloudflare_ruleset" "home_assistant_cache" {
     {
       ref         = "bypass_home_assistant_cache"
       description = "Bypass Cloudflare cache for every Home Assistant response"
-      expression  = local.home_assistant_waf_scope
+      expression  = local.home_assistant_hosts_scope
       action      = "set_cache_settings"
       enabled     = true
       action_parameters = {
@@ -218,7 +222,7 @@ resource "cloudflare_ruleset" "home_assistant_cache" {
 }
 
 # The 30-day HSTS trial ran without problems, so the lifetime is now one year.
-# includeSubDomains and preload stay off because this module owns only two
+# includeSubDomains and preload stay off because this module owns only a few
 # zone hostnames.
 resource "cloudflare_ruleset" "home_assistant_response_headers" {
   zone_id     = var.cloudflare_zone_id
@@ -231,7 +235,7 @@ resource "cloudflare_ruleset" "home_assistant_response_headers" {
     {
       ref         = "home_assistant_security_headers"
       description = "Set HSTS and disable MIME content sniffing for Home Assistant"
-      expression  = local.home_assistant_waf_scope
+      expression  = local.home_assistant_hosts_scope
       action      = "rewrite"
       enabled     = true
       action_parameters = {
