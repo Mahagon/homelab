@@ -227,3 +227,14 @@ kubectl run restic-restore -n backup --rm -it --restart=Never \
 
 Only Alexa reaches Home Assistant from the internet, through the Amazon-only
 `alexa.<your-domain>` tunnel hostname; see [docs/home-assistant-alexa.md](docs/home-assistant-alexa.md).
+
+## License
+
+Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You may
+use, fork and change this code for any noncommercial purpose, including
+personal use, study and research, and share your changes under the same terms.
+Commercial use, including selling the code, needs separate permission.
+
+This is a source-available license, not an OSI-approved open source license.
+Third-party files keep their own licenses; see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
