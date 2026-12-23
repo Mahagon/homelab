@@ -38,17 +38,27 @@ resource "grafana_folder" "homelab" {
   title = "Homelab"
 }
 
-resource "grafana_contact_point" "homelab_email" {
-  name = "homelab-email"
+# Replaces grafana_contact_point, whose legacy provisioning API goes away in
+# Grafana 14. Needs Grafana 13.4 or later. Integration UIDs must be unique
+# across all receivers in the stack.
+resource "grafana_apps_notifications_receiver_v1beta1" "homelab_email" {
+  metadata {
+    uid = "homelab-alerts"
+  }
 
-  email {
-    addresses = [var.budget_email]
+  spec {
+    title = "homelab-alerts"
+
+    email_v1 {
+      uid       = "homelab-alerts-email"
+      addresses = [var.budget_email]
+    }
   }
 }
 
 # Singleton: replaces the whole notification policy tree of the Grafana stack.
 resource "grafana_notification_policy" "homelab" {
-  contact_point = grafana_contact_point.homelab_email.name
+  contact_point = grafana_apps_notifications_receiver_v1beta1.homelab_email.spec.title
   group_by      = ["alertname"]
 }
 
