@@ -1,0 +1,39 @@
+name: Bug report
+description: Something in the manifests, scripts, OpenTofu code or docs is wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems go through private reporting instead (see SECURITY.md).
+        Leave out secrets, tokens, real domain names and IP addresses.
+  - type: input
+    id: location
+    attributes:
+      label: Affected file or app
+      placeholder: k8s/apps/paperless/manifests/paperless.yaml
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Include error messages or log lines, with sensitive values removed.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: Commands or steps, if you have them.
+  - type: input
+    id: version
+    attributes:
+      label: Commit
+      description: The commit SHA you were on, if relevant.
