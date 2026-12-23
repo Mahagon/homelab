@@ -25,17 +25,10 @@ LAN-only like Paperless: ExternalDNS publishes the node's private address and
 Traefik serves it. Bitwarden clients unlock and autofill from their encrypted
 local cache away from home and sync on the LAN or through the UniFi VPN.
 
-It also publishes Jellyfin at `jellyfin-remote.<your-domain>` for phones away
-from home. That remote access is currently switched off: the Jellyfin
-NetworkPolicy no longer admits cloudflared and `publish_jellyfin_remote` in
-`main/main.tf` withholds the DNS record. `jellyfin.<your-domain>` stays
-LAN-only: ExternalDNS publishes the
-node's private address and Traefik serves it with the Let's Encrypt
-certificate, so home streaming never leaves the LAN. Cloudflare's Free-plan
-terms do not permit serving video through the CDN; this is an accepted risk,
-and enforcement would affect the whole Cloudflare account, including Home
-Assistant and Alexa. Remove the Jellyfin route first if
-Cloudflare raises it.
+Jellyfin is LAN-only as well: `jellyfin.<your-domain>` resolves to the node
+through ExternalDNS and Traefik serves it. There is no remote tunnel hostname
+for it (Cloudflare's Free-plan terms do not permit serving video through the
+CDN anyway).
 
 The infrastructure is intentionally split into three trust domains:
 
@@ -299,7 +292,7 @@ Both replicas must be Ready. In Cloudflare, the `home-assistant-k3s` tunnel must
 show Healthy before changing DNS.
 
 The NetworkPolicies allow only DNS, Cloudflare TCP/UDP 7844, Home Assistant
-TCP 8123, and Jellyfin TCP 8096. If the Home Assistant node address changes, update the `/32` rule in
+TCP 8123. If the Home Assistant node address changes, update the `/32` rule in
 `k8s/apps/cloudflared/manifests/networkpolicy.yaml` before moving the node.
 
 The UniFi gateway must not have a WAN port-forward or DMZ rule for Home
@@ -345,7 +338,7 @@ already exists, import it with
 `tofu import cloudflare_ruleset.cloudflare_managed_waf 'zones/<zone-id>/<ruleset-id>'`
 (the ID is listed by `GET /zones/<zone-id>/rulesets/phases/http_request_firewall_managed/entrypoint`).
 The root also owns the zone entry-point rulesets for the custom-firewall,
-rate-limit, cache-settings, and response-header phases. It configures:
+cache-settings, and response-header phases. It configures:
 
 - hostname-scoped blocking of non-HTTPS edge ports;
 - blocking of `CONNECT`, `TRACE`, and `TRACK`, which Home Assistant does not
@@ -360,41 +353,23 @@ rate-limit, cache-settings, and response-header phases. It configures:
   Amazon's ASNs on `/api/alexa/smart_home` and `/auth/token`. The ASN alone is
   not enough because anyone can rent an AWS instance, so it is combined with
   the two paths;
-- a Jellyfin geo allowlist (Germany only, with no Amazon bypass);
-- in the same rule, Jellyfin's admin API on `jellyfin-remote`. The dashboard
-  is a client-side route (`/web/#/dashboard`) that never reaches the edge, so
-  the rule blocks the endpoints it calls instead: plugins, packages,
-  repositories, scheduled tasks, logs, server configuration writes, users and
-  policies, libraries, devices, API keys, backups, the setup wizard, and the
-  file-system browser. The list is derived from the `RequiresElevation`
-  operations in Jellyfin's OpenAPI spec (`/api-docs/openapi.json`) and must be
-  rechecked after major upgrades or new plugins. Item metadata edits and Live TV
-  timers are not covered because the Free plan has no regex matching.
-  Administration works normally on `jellyfin.<your-domain>`;
-- the Free plan's single rate-limit rule: more than 10 requests to Jellyfin's
-  `/Users/AuthenticateByName` path from one IP in 10 seconds causes a
-  10-second block;
-- an explicit cache bypass for every response from each tunnel hostname; and
+- an explicit cache bypass for every response from the tunnel hostname; and
 - a one-year hostname-scoped HSTS header without `includeSubDomains` or preload,
   plus `X-Content-Type-Options: nosniff`.
 
-The Free plan does not make `Host` available in rate-limit expressions. The
-rate-limit rule therefore uses Jellyfin's password-login path and applies to
-it across the `<your-domain>` zone. Home Assistant's login flow is not
-reachable through the tunnel, so it needs no rate limit at the edge.
+No rate-limit rule is deployed: no login page is reachable through the tunnel,
+and the Amazon-only rule already blocks everyone else.
 
 Each zone can have only one entry-point ruleset per phase, and OpenTofu treats
 each `cloudflare_ruleset` as the complete configuration for that phase. Before
 the first apply, review **Security > Security rules**, **Rules > Cache Rules**,
 and **Rules > Transform Rules** in Cloudflare. If rules already exist in any of
-these four phases, merge them into `cloudflare-security.tf` without exceeding
+these three phases, merge them into `cloudflare-security.tf` without exceeding
 the Free-plan limits, then import the existing phase ruleset:
 
 ```bash
 tofu import cloudflare_ruleset.home_assistant_custom_waf \
   'zones/<ZONE_ID>/<CUSTOM_PHASE_RULESET_ID>'
-tofu import cloudflare_ruleset.home_assistant_rate_limit \
-  'zones/<ZONE_ID>/<RATE_LIMIT_PHASE_RULESET_ID>'
 tofu import cloudflare_ruleset.home_assistant_cache \
   'zones/<ZONE_ID>/<CACHE_PHASE_RULESET_ID>'
 tofu import cloudflare_ruleset.home_assistant_response_headers \
@@ -480,20 +455,18 @@ node through ExternalDNS, so the web vault, Bitwarden sync, and `/admin` work
 only on the LAN or through the UniFi VPN.
 
 Jellyfin needs no override: `jellyfin.<your-domain>` already resolves to the
-node, and only `jellyfin-remote.<your-domain>` uses the tunnel. In the Jellyfin
-dashboard under **Networking**, set **Known proxies** to `10.42.0.0/16` so the
+node. In the Jellyfin dashboard under **Networking**, set **Known proxies** to `10.42.0.0/16` so the
 client address is taken from `X-Forwarded-For`, and **LAN networks** to
 `192.168.178.0/24`, and enable **Allow remote connections to this server**.
 Remote access is required: kubelet probes arrive from the pod-network gateway
 `10.42.0.1` without a forwarded header, so Jellyfin classifies them as remote.
 With remote access disabled it rejects them (`RejectDueToRemoteAccessDisabled`
-in the log), the pod never becomes Ready, and both hostnames fail. If the web
+in the log) and the pod never becomes Ready. If the web
 UI is unreachable, use `kubectl port-forward -n jellyfin deploy/jellyfin
 8096:8096`; loopback requests count as local. Confirm under
-**Dashboard > Activity** that a phone on
-mobile data shows a public address and is treated as remote. Every Jellyfin
-account must have a strong password because Jellyfin has no built-in two-factor
-login.
+**Dashboard > Activity** that LAN clients are treated as local. Every Jellyfin
+account should still have a strong password because Jellyfin has no built-in
+two-factor login.
 
 Verify that the UniFi Gateway has no WAN port-forward, destination NAT, or DMZ
 rule for ports 8123 or 443 to Home Assistant. Do not disable unrelated gateway
@@ -594,7 +567,6 @@ shows the old name, delete the device in the Alexa app and discover again.
 - Inspect Lambda logs without dumping events:
   `aws logs tail /aws/lambda/home-assistant-alexa --region eu-west-1`.
 - To take Alexa offline as well, disable the Alexa development skill and set
-  `publish_dns=false`. This also unpublishes `jellyfin-remote`, which
-  shares the switch. Do not restore an inbound port forward.
+  `publish_dns=false`. Do not restore an inbound port forward.
 - Versioned S3 state permits recovery of a prior state object. Restore only
   after copying the current version and reviewing an OpenTofu plan.

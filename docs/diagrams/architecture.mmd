@@ -24,7 +24,6 @@ flowchart TD
     Replicator -->|syncs secrets| AppServices
     VPA -->|adjusts resources| AppServices
     Cloudflared -->|internal HTTP 8123| HomeAssistant
-    Cloudflared -->|internal HTTP 8096| Jellyfin
 
     SSD["SSD 256 GB - OS, K3s state, fast PVs"]
     HDD["HDD 4 TB - media, documents"]

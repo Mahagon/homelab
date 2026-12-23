@@ -83,7 +83,7 @@
   <text class="edge" x="425" y="293">reconciles</text>
   <path class="line" d="M392 263 V305 H750 V320"/>
   <path class="line" d="M1050 263 V290 H900 V320"/>
-  <text class="edge" x="1000" y="284">HTTP 8123 / 8096</text>
+  <text class="edge" x="1000" y="284">HTTP 8123</text>
   <path class="line" d="M370 359 H685"/>
   <path class="line" d="M620 359 H685"/>
   <path class="line" d="M760 398 L300 445"/>
