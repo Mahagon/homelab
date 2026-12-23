@@ -1,15 +1,13 @@
 locals {
-  home_assistant_waf_scope = "(http.host eq \"${local.home_assistant_hostname}\")"
-  alexa_waf_scope          = "(http.host eq \"${local.alexa_hostname}\")"
-  # Both hostnames reach Home Assistant, so they share its cache and header rules.
-  home_assistant_hosts_scope = "(http.host in {\"${local.home_assistant_hostname}\" \"${local.alexa_hostname}\"})"
-  jellyfin_waf_scope         = "(http.host eq \"${local.jellyfin_hostname}\")"
-  tunnel_waf_scope           = "(http.host in {\"${local.home_assistant_hostname}\" \"${local.alexa_hostname}\" \"${local.jellyfin_hostname}\"})"
+  # homeassistant.<domain> is LAN-only (ExternalDNS); the tunnel publishes Home
+  # Assistant only as the alexa hostname.
+  alexa_waf_scope    = "(http.host eq \"${local.alexa_hostname}\")"
+  jellyfin_waf_scope = "(http.host eq \"${local.jellyfin_hostname}\")"
+  tunnel_waf_scope   = "(http.host in {\"${local.alexa_hostname}\" \"${local.jellyfin_hostname}\"})"
 
-  home_assistant_allowed_countries = ["DE"]
-  # Alexa directives come from the eu-west-1 Lambda (IE) and account linking
-  # from Amazon's token service, so Amazon ASNs bypass the geo block, but only
-  # on those two endpoints: anyone can rent an AWS instance in any country.
+  # Alexa directives come from the eu-west-1 Lambda and token refreshes from
+  # Amazon's token service (AS16509). The ASN check alone is not enough, since
+  # anyone can rent an AWS instance, so it is combined with the two paths.
   home_assistant_amazon_asns  = [16509, 14618]
   home_assistant_amazon_paths = ["/api/alexa/smart_home", "/auth/token"]
   amazon_alexa_traffic        = "(ip.src.asnum in {${join(" ", local.home_assistant_amazon_asns)}} and http.request.uri.path in {${join(" ", [for p in local.home_assistant_amazon_paths : "\"${p}\""])}})"
@@ -93,10 +91,11 @@ resource "cloudflare_ruleset" "cloudflare_managed_waf" {
   ]
 }
 
-# This entry-point ruleset adds custom controls that are safe for Home Assistant's
-# browser, companion-app, WebSocket, OAuth, and Alexa traffic, and for the
-# Jellyfin web and native clients. Vaultwarden is LAN-only (ExternalDNS), so it
-# has no edge rules. The Jellyfin geo block and admin-API block share one rule.
+# This entry-point ruleset adds custom controls for the two tunnel hostnames:
+# alexa (Home Assistant's Alexa endpoints, Amazon only) and the Jellyfin web
+# and native clients. Home Assistant's UI and Vaultwarden are LAN-only
+# (ExternalDNS), so they have no edge rules. The Jellyfin geo block and
+# admin-API block share one rule.
 resource "cloudflare_ruleset" "home_assistant_custom_waf" {
   zone_id     = var.cloudflare_zone_id
   name        = "Home Assistant custom WAF controls"
@@ -129,10 +128,9 @@ resource "cloudflare_ruleset" "home_assistant_custom_waf" {
       enabled     = true
     },
     {
-      # The alexa hostname admits nothing but Amazon on the two Alexa endpoints.
-      ref         = "home_assistant_geo_allowlist"
-      description = "Block Home Assistant traffic from outside allowed countries and all non-Amazon traffic on the Alexa hostname, except Amazon (Alexa) on the Alexa endpoints"
-      expression  = "((${local.home_assistant_waf_scope} and not (ip.src.country in {${join(" ", [for c in local.home_assistant_allowed_countries : "\"${c}\""])}})) or ${local.alexa_waf_scope}) and not ${local.amazon_alexa_traffic}"
+      ref         = "alexa_amazon_only"
+      description = "Block everything on the Alexa hostname except Amazon on the Alexa directive and token endpoints"
+      expression  = "${local.alexa_waf_scope} and not ${local.amazon_alexa_traffic}"
       action      = "block"
       enabled     = true
     },
@@ -159,22 +157,22 @@ resource "cloudflare_list" "ip_bans" {
 
 # The Free plan permits one rate-limiting rule, a ten-second counting period,
 # and IP-based counting. Host is not an available Free-plan rate expression
-# field, so this uses Home Assistant's distinctive login-flow path and
-# Jellyfin's password login path (listed in both
-# casings because Jellyfin routes are case-insensitive). It does not include
-# /auth/token, /api, WebSocket, or Alexa directive traffic.
+# field, so this uses Jellyfin's password login path (listed in both casings
+# because Jellyfin routes are case-insensitive). Home Assistant's login flow is
+# not reachable through the tunnel anymore; the alexa hostname only admits
+# Amazon on the Alexa endpoints.
 resource "cloudflare_ruleset" "home_assistant_rate_limit" {
   zone_id     = var.cloudflare_zone_id
   name        = "Home Assistant authentication rate limit"
-  description = "Free-plan per-IP protection for Home Assistant and Jellyfin login requests."
+  description = "Free-plan per-IP protection for Jellyfin login requests."
   kind        = "zone"
   phase       = "http_ratelimit"
 
   rules = [
     {
-      ref         = "rate_limit_home_assistant_login_flow"
-      description = "Block an IP after more than 10 Home Assistant or Jellyfin login requests in 10 seconds"
-      expression  = "(http.request.uri.path eq \"/auth/login_flow\" or starts_with(http.request.uri.path, \"/auth/login_flow/\") or http.request.uri.path in {\"/Users/AuthenticateByName\" \"/users/authenticatebyname\"})"
+      ref         = "rate_limit_jellyfin_login"
+      description = "Block an IP after more than 10 Jellyfin login requests in 10 seconds"
+      expression  = "(http.request.uri.path in {\"/Users/AuthenticateByName\" \"/users/authenticatebyname\"})"
       action      = "block"
       enabled     = true
       ratelimit = {
@@ -187,7 +185,7 @@ resource "cloudflare_ruleset" "home_assistant_rate_limit" {
   ]
 }
 
-# Home Assistant and Jellyfin are authenticated and stateful. Explicitly bypassing the edge
+# Home Assistant (alexa hostname) and Jellyfin are authenticated and stateful. Explicitly bypassing the edge
 # cache prevents a future origin-header change from making any response cache
 # eligible, including API and authentication responses.
 resource "cloudflare_ruleset" "home_assistant_cache" {
@@ -201,7 +199,7 @@ resource "cloudflare_ruleset" "home_assistant_cache" {
     {
       ref         = "bypass_home_assistant_cache"
       description = "Bypass Cloudflare cache for every Home Assistant response"
-      expression  = local.home_assistant_hosts_scope
+      expression  = local.alexa_waf_scope
       action      = "set_cache_settings"
       enabled     = true
       action_parameters = {
@@ -235,7 +233,7 @@ resource "cloudflare_ruleset" "home_assistant_response_headers" {
     {
       ref         = "home_assistant_security_headers"
       description = "Set HSTS and disable MIME content sniffing for Home Assistant"
-      expression  = local.home_assistant_hosts_scope
+      expression  = local.alexa_waf_scope
       action      = "rewrite"
       enabled     = true
       action_parameters = {

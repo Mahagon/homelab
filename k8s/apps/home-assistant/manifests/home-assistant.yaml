@@ -476,6 +476,10 @@ kind: Service
 metadata:
   name: home-assistant
   namespace: home-assistant
+  # LAN-only: ExternalDNS publishes the node's private address, as for Paperless.
+  # Alexa reaches Home Assistant through the tunnel as alexa.${DOMAIN}.
+  annotations:
+    external-dns.kubernetes.io/hostname: homeassistant.${DOMAIN}
 spec:
   selector:
     app: home-assistant

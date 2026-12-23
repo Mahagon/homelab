@@ -22,7 +22,7 @@
   <rect class="cloud" x="40" y="35" width="160" height="58" rx="10"/>
   <text class="label" x="120" y="69">Internet</text>
   <rect class="cloud" x="245" y="35" width="205" height="58" rx="10"/>
-  <text class="label" x="347" y="60">Remote users</text>
+  <text class="label" x="347" y="60">Alexa (Amazon)</text>
   <text class="small" x="347" y="80">and Alexa</text>
   <rect class="box" x="500" y="35" width="180" height="58" rx="10"/>
   <text class="label" x="590" y="69">Git repository</text>
