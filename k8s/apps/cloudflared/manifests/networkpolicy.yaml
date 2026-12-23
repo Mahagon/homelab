@@ -61,32 +61,6 @@ spec:
         - protocol: TCP
           port: 8123
 ---
-# Jellyfin public access is TEMPORARILY DISABLED on the receiving side: see
-# allow-cloudflared-ingress in k8s/apps/jellyfin/manifests/networkpolicy.yaml.
-# This egress policy stays so re-enabling only needs the Jellyfin side.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: cloudflared-jellyfin-egress
-  namespace: cloudflared
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: cloudflared
-  policyTypes:
-    - Egress
-  egress:
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: jellyfin
-          podSelector:
-            matchLabels:
-              app: jellyfin
-      ports:
-        - protocol: TCP
-          port: 8096
----
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
