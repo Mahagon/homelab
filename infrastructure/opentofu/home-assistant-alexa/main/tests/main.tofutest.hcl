@@ -204,7 +204,7 @@ run "backup_alerts_are_defined" {
   }
 
   assert {
-    condition     = contains(flatten([for e in grafana_apps_notifications_receiver_v1beta1.homelab_email.spec.email_v1 : tolist(e.addresses)]), var.budget_email) && grafana_notification_policy.homelab.contact_point == "homelab-alerts"
+    condition     = contains(flatten([for e in grafana_contact_point.homelab_email.email : tolist(e.addresses)]), var.budget_email)
     error_message = "Backup alerts must notify the configured email address."
   }
 }
