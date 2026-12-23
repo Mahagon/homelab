@@ -25,12 +25,6 @@ output "ip_bans_sync" {
   sensitive = true
 }
 
-output "public_hostname" {
-  description = "Home Assistant hostname used for Alexa and remote access."
-  value       = local.home_assistant_hostname
-  sensitive   = true
-}
-
 output "alexa_hostname" {
   description = "Home Assistant hostname that admits only Amazon's Alexa traffic."
   value       = local.alexa_hostname
