@@ -34,10 +34,13 @@ integration (`sungrow_modbus`), installed from
 [mkaiser/Sungrow-SHx-Inverter-Modbus-Home-Assistant](https://github.com/mkaiser/Sungrow-SHx-Inverter-Modbus-Home-Assistant)
 through the built-in Marketplace and set up in the UI, so neither lives in this
 repo. It talks Modbus TCP to the inverter's own LAN port. It replaced the
-`modbus_sungrow.yaml` YAML package, and its entities took over the package's
-entity ids, so history, long-term statistics and the Energy dashboard carried
-on. Only one Modbus client may poll the inverter, so don't add the YAML package
-back while the integration is set up.
+`modbus_sungrow.yaml` YAML package: setup first took over the package's entity
+ids, then the entry's *Entity IDs* option moved them to device-scoped ids
+(`sensor.sh5_0rt_v112_*`, battery cells under `sensor.sbr096_*`). History and
+long-term statistics moved with them. The integration's own dashboard
+(strategy `custom:sungrow-modbus`) replaces the package's Photovoltaik
+dashboard at `/dashboard-sungrow`. Only one Modbus client may poll the
+inverter, so don't add the YAML package back while the integration is set up.
 
 ## Office light
 
