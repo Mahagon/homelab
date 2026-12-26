@@ -53,6 +53,17 @@ package (ConfigMap `home-assistant-office-light-config`) toggles the lamp on
 every flip of the wall switch (`binary_sensor.light_office_buro_lichtschalter`).
 The wall switch does nothing while Home Assistant is down.
 
+## Ventilation via Alexa
+
+The Wolf CWL's Stufe is the ESPHome select `select.dachboden_luftung_stufe`
+(device repo `esphome-lueftung`). The Alexa integration can't control select
+entities, so `alexa.yaml` wraps it as the template fan `fan.luftung`
+("Lüftung") with three speeds: Stufe 1/2/3 = 33/66/100 %, off = Stufe 0
+(Feuchteschutz, still a minimal airflow). On without a speed starts Stufe 1.
+Alexa sends "Stufe 2" as 2 %, so 1-3 % select that Stufe directly. Examples:
+"Alexa, schalte die Lüftung aus", "Alexa, stelle die Lüftung auf Stufe 3",
+"Alexa, stelle die Lüftung auf 100 Prozent", "Alexa, erhöhe die Lüftung".
+
 ## Shelly VLAN 20 migration
 
 [`scripts/migrate_shelly_wifi.py`](scripts/migrate_shelly_wifi.py) discovers
