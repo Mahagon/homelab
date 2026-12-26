@@ -120,6 +120,43 @@ data:
                   target_state: "on"
                   brightness: "{{ brightness }}"
 
+      # Alexa can't control select entities, so the Lüftung's Stufe select is
+      # wrapped as a three-speed fan: Stufe 1-3 = 33/66/100 %, off = Stufe 0
+      # (Feuchteschutz, the CWL keeps a minimal airflow). Alexa sends a spoken
+      # "Stufe 2" as 2 %, so 1-3 % select that Stufe directly.
+      - fan:
+          - name: Lüftung
+            unique_id: luftung_alexa
+            speed_count: 3
+            availability: "{{ states('select.dachboden_luftung_stufe') not in ['unavailable', 'unknown'] }}"
+            state: "{{ not is_state('select.dachboden_luftung_stufe', 'Stufe 0') }}"
+            percentage: >-
+              {{ {'Stufe 1': 33, 'Stufe 2': 66, 'Stufe 3': 100}
+                 .get(states('select.dachboden_luftung_stufe'), 0) }}
+            turn_on:
+              # With a percentage, set_percentage runs next and picks the Stufe.
+              - if: "{{ percentage is none and is_state('select.dachboden_luftung_stufe', 'Stufe 0') }}"
+                then:
+                  - action: select.select_option
+                    target:
+                      entity_id: select.dachboden_luftung_stufe
+                    data:
+                      option: Stufe 1
+            turn_off:
+              - action: select.select_option
+                target:
+                  entity_id: select.dachboden_luftung_stufe
+                data:
+                  option: Stufe 0
+            set_percentage:
+              - action: select.select_option
+                target:
+                  entity_id: select.dachboden_luftung_stufe
+                data:
+                  option: >-
+                    {%- set p = percentage | int(0) -%}
+                    Stufe {{ p if p <= 3 else (p * 3 / 100) | round(0, 'ceil') | int }}
+
     # The Shelly dimmers occasionally answer a command with an RPC error, which
     # left single lights in the old state. Send the command once, then resend
     # it to members that did not switch. Bounded to ~3s so the Alexa Lambda's
@@ -196,6 +233,7 @@ data:
             - cover.shutter_bathroom
             - cover.shutters
             - script.shutter_tv_state
+            - fan.luftung
         entity_config:
           switch.computer:
             name: Computer
@@ -252,6 +290,9 @@ data:
           script.shutter_tv_state:
             name: Fernsehen
             display_categories: ACTIVITY_TRIGGER
+          fan.luftung:
+            name: Lüftung
+            display_categories: FAN
 ---
 apiVersion: v1
 kind: ConfigMap
