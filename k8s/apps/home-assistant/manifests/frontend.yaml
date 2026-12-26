@@ -695,6 +695,34 @@ data:
                   - type: target-humidity
                 grid_options:
                   columns: 12
+              - type: heading
+                heading: Lüftung
+                heading_style: subtitle
+              - type: tile
+                entity: fan.luftung
+                name: Lüftung
+                icon: mdi:hvac
+                color: teal
+                features:
+                  - type: fan-speed
+                grid_options:
+                  columns: 12
+              - type: tile
+                entity: sensor.dachboden_luftung_aussenluft
+                name: Außenluft
+                icon: mdi:thermometer
+                color: light-blue
+                features:
+                  - type: trend-graph
+                    hours_to_show: 24
+              - type: tile
+                entity: sensor.dachboden_luftung_zuluft
+                name: Zuluft
+                icon: mdi:thermometer
+                color: orange
+                features:
+                  - type: trend-graph
+                    hours_to_show: 24
           - type: grid
             cards:
               - type: heading
