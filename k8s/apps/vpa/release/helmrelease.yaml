@@ -84,7 +84,7 @@ spec:
         enabled: false
       image:
         repository: registry.k8s.io/autoscaling/vpa-updater
-        tag: 1.8.0@sha256:1d0229e52f90f645f1ee2e86ddfac8f451d166777c2aab066b9c5ab5e8bc5d5c
+        tag: 1.8.1@sha256:b4a03d56131cc6f6c44cd91982b6db5961496f18b9bc24abe1c4b6160aefe04a
       resources:
         requests:
           cpu: 50m
