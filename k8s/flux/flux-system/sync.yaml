@@ -18,7 +18,8 @@ metadata:
 spec:
   interval: 10m
   path: ./k8s/flux/flux-system
-  # Stays off until every app has moved, so a bad path cannot delete anything.
+  # Off on purpose: pruning the flux-system Namespace or the Flux CRDs would take
+  # every app Kustomization, and with them the apps, down too.
   prune: false
   sourceRef:
     kind: GitRepository
@@ -32,7 +33,7 @@ metadata:
 spec:
   interval: 10m
   path: ./k8s/flux/apps
-  prune: false
+  prune: true
   sourceRef:
     kind: GitRepository
     name: homelab

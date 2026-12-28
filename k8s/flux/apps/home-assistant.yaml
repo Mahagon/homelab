@@ -8,7 +8,7 @@ spec:
   retryInterval: 1m
   timeout: 10m
   path: ./k8s/apps/home-assistant/manifests
-  prune: false
+  prune: true
   wait: true
   targetNamespace: home-assistant
   sourceRef:

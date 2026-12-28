@@ -8,7 +8,7 @@ spec:
   retryInterval: 1m
   timeout: 5m
   path: ./k8s/apps/ip-bans/manifests
-  prune: false
+  prune: true
   wait: true
   targetNamespace: ip-bans
   sourceRef:

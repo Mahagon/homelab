@@ -40,8 +40,16 @@ Change `FLUX_VERSION` in `k8s/flux/scripts/render_components.py`, or start from
 the Renovate pull request, then run the script and commit the new
 `components.yaml`. The script needs the `flux` CLI.
 
-## Data protection
+## Remove an app
 
+Flux prunes: deleting a manifest from git deletes the object from the cluster,
+and deleting `k8s/flux/apps/<name>.yaml` removes the whole app. Its data stays.
 PVCs, generated Secrets and Namespaces carry
-`kustomize.toolkit.fluxcd.io/prune: disabled`. The policy check in CI rejects
+`kustomize.toolkit.fluxcd.io/prune: disabled`, and the policy check in CI rejects
 new ones without it.
+
+To delete the data as well, remove the Namespace by hand. The volumes have the
+Retain policy, so the PersistentVolume and its folder on the node need deleting
+separately.
+
+Pruning is off for the `flux-system` Kustomization, so Flux cannot delete itself.

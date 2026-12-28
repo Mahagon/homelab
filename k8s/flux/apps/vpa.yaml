@@ -9,7 +9,7 @@ spec:
   retryInterval: 1m
   timeout: 5m
   path: ./k8s/apps/vpa/release
-  prune: false
+  prune: true
   wait: true
   targetNamespace: vpa
   sourceRef:
@@ -26,7 +26,7 @@ spec:
   retryInterval: 1m
   timeout: 5m
   path: ./k8s/apps/vpa/manifests
-  prune: false
+  prune: true
   wait: true
   targetNamespace: vpa
   sourceRef:

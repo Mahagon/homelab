@@ -8,7 +8,7 @@ spec:
   retryInterval: 1m
   timeout: 5m
   path: ./k8s/apps/backup/manifests
-  prune: false
+  prune: true
   wait: true
   targetNamespace: backup
   sourceRef:

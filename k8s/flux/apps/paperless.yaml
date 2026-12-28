@@ -8,7 +8,7 @@ spec:
   retryInterval: 1m
   timeout: 15m
   path: ./k8s/apps/paperless/manifests
-  prune: false
+  prune: true
   wait: true
   targetNamespace: paperless
   sourceRef:
