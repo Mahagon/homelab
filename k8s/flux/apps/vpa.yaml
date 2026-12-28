@@ -1,0 +1,36 @@
+# The chart installs the CRDs that the config manifests need, so it goes first.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: vpa
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./k8s/apps/vpa/release
+  prune: false
+  wait: true
+  targetNamespace: vpa
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: vpa-config
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./k8s/apps/vpa/manifests
+  prune: false
+  wait: true
+  targetNamespace: vpa
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+  dependsOn:
+    - name: vpa
