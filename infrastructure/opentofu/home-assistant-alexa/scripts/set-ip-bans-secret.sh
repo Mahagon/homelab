@@ -28,7 +28,7 @@ kubectl_args=()
 [[ -z "$kube_context" ]] || kubectl_args+=(--context "$kube_context")
 
 kubectl "${kubectl_args[@]}" get namespace ip-bans >/dev/null 2>&1 \
-  || die "Namespace 'ip-bans' does not exist. Sync the Argo CD ip-bans application first."
+  || die "Namespace 'ip-bans' does not exist. Let Flux deploy ip-bans first."
 
 ids="$(tofu "-chdir=$tofu_directory" output -json ip_bans_sync | jq -c .)" || ids=""
 [[ "$ids" == \{* ]] || die "Unable to read ip_bans_sync from OpenTofu state. Apply the main root first."

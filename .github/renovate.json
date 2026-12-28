@@ -17,11 +17,6 @@
   "ignoreTests": false,
   "rebaseWhen": "conflicted",
   "internalChecksFilter": "none",
-  "argocd": {
-    "managerFilePatterns": [
-      "/k8s/apps/.+/application\\.yaml$/"
-    ]
-  },
   "flux": {
     "managerFilePatterns": [
       "/k8s/apps/.+/helmrelease\\.yaml$/"
@@ -85,13 +80,6 @@
       "automerge": false
     },
     {
-      "description": "Argo CD's Redis override follows the chart's 8.6 line; only take patch releases",
-      "matchPackageNames": [
-        "ecr-public.aws.com/docker/library/redis"
-      ],
-      "allowedVersions": "/^8\\.6\\.\\d+-alpine$/"
-    },
-    {
       "description": "A Flux update needs k8s/flux/scripts/render_components.py run by hand, so it never merges on its own",
       "matchPackageNames": [
         "fluxcd/flux2"
@@ -134,28 +122,6 @@
       "matchStrings": [
         "# renovate: datasource=(?<datasource>docker) depName=(?<depName>\\S+)\\s+RENOVATE_IMAGE: \\\"[^:\\\"]+:(?<currentValue>[^@\\\"]+)@(?<currentDigest>sha256:[a-f0-9]+)\\\""
       ]
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/k8s/(bootstrap/argocd-values|apps/argocd/application)\\.yaml$/"
-      ],
-      "matchStrings": [
-        "image:\\s+(?<depName>quay\\.io/argoproj/argocd):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"
-      ],
-      "datasourceTemplate": "docker",
-      "versioningTemplate": "docker"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/k8s/apps/argocd/application\\.yaml$/"
-      ],
-      "matchStrings": [
-        "repository:\\s+(?<depName>ecr-public\\.aws\\.com/docker/library/redis)\\s+tag:\\s+(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"
-      ],
-      "datasourceTemplate": "docker",
-      "versioningTemplate": "docker"
     }
   ]
 }

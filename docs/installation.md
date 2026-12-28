@@ -1,16 +1,15 @@
 # Installation
 
-These steps take the server from an empty disk to a cluster managed by Argo CD.
+These steps take the server from an empty disk to a cluster managed by Flux.
 Run commands on your workstation unless a step says otherwise.
 
 ## Prerequisites
 
 - A USB stick for the Fedora CoreOS installer
-- A workstation on the same network with `podman`, `kubectl`, `helm` and
-  `python3`
+- A workstation on the same network with `podman`, `kubectl` and `python3`
 - A domain on Cloudflare and an API token with DNS Edit and Zone Read
-- Two GitHub OAuth apps, one for Argo CD and one for Paperless-ngx (the
-  bootstrap script prints the URLs to enter)
+- A GitHub OAuth app for Paperless-ngx (the bootstrap script prints the URLs to
+  enter)
 - A Grafana Cloud stack and an API token with the `metrics:write`, `logs:write`
   and `traces:write` scopes
 
@@ -19,7 +18,7 @@ separate Cloudflare token. See [home-assistant-alexa.md](home-assistant-alexa.md
 
 > [!NOTE]
 > In a fork, replace `https://github.com/Mahagon/homelab.git` in
-> `k8s/apps/app-of-apps.yaml` and every `application.yaml`. Otherwise Argo CD
+> `k8s/flux/flux-system/sync.yaml` and push the change first. Otherwise Flux
 > keeps deploying from this repository.
 
 ## 1. Install Fedora CoreOS
@@ -73,19 +72,7 @@ your workstation:
 sudo firewall-cmd --remove-port=8080/tcp
 ```
 
-## 2. Create the Argo CD deploy key
-
-Argo CD reads this repository over SSH. Leave the passphrase empty, because
-Argo CD cannot prompt for one.
-
-```bash
-ssh-keygen -t ed25519 -C "argocd@homelab" -f ~/.ssh/id_ed25519_argocd
-```
-
-On GitHub, open Settings → Deploy keys → Add deploy key and paste the contents
-of `~/.ssh/id_ed25519_argocd.pub`. Leave "Allow write access" unchecked.
-
-## 3. Bootstrap Argo CD
+## 2. Bootstrap Flux
 
 Check that K3s is running and copy the kubeconfig, which only root can read on
 the node. This overwrites an existing `~/.kube/config`.
@@ -99,30 +86,31 @@ sed -i 's/127.0.0.1/<server-ip>/' ~/.kube/config
 
 Run the bootstrap script. It asks for the Cloudflare, GitHub and Grafana Cloud
 credentials and stores them in cluster Secrets. The domain and email are stored
-the same way and filled into the manifests when Argo CD syncs.
+the same way, and Flux fills them into the manifests.
 
 ```bash
-DOMAIN=example.com EMAIL=you@example.com REPO_URL=git@github.com:Mahagon/homelab.git \
-  k8s/bootstrap/bootstrap.sh
+DOMAIN=example.com EMAIL=you@example.com k8s/bootstrap/bootstrap.sh
 ```
 
 The OTLP endpoint must be in `host:port` form. If an existing Grafana Cloud
 secret lacks the OTLP fields, run the script again to add them; it keeps the
 other values.
 
-## 4. Deploy the apps
+## 3. Watch the apps start
+
+As its last step, the script starts the sync, and Flux deploys everything in
+`k8s/flux/apps/`. Some apps fail at first and are retried until the ones they
+depend on are ready.
 
 ```bash
-kubectl apply -f k8s/apps/app-of-apps.yaml
-kubectl get applications -n argocd
+kubectl -n flux-system get kustomizations --watch
 ```
 
-Argo CD now deploys everything in `k8s/apps/`. On the first sync,
 kubernetes-secret-generator creates the internal passwords,
 kubernetes-replicator copies the PostgreSQL and Redis passwords to the apps
 that need them, and external-dns creates the DNS records.
 
-## 5. Save the restic password
+## 4. Save the restic password
 
 > [!IMPORTANT]
 > The backup password exists only inside the cluster. Without a copy elsewhere,

@@ -52,7 +52,7 @@ systemctl is-active --quiet k3s || sudo systemctl restart k3s
 sudo k3s --version
 kubectl get nodes
 kubectl get pods -A | grep -vE 'Running|Completed'
-kubectl get applications -n argocd
+kubectl get kustomizations -n flux-system
 ```
 
 ## Update CI

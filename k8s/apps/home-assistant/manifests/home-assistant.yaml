@@ -366,7 +366,6 @@ metadata:
   name: home-assistant-config
   namespace: home-assistant
   annotations:
-    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   accessModes: [ReadWriteOnce]

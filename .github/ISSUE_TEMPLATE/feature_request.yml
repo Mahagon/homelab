@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         This is a personal home lab, so suggestions need to fit a single-node
-        K3s cluster deployed by Argo CD from main.
+        K3s cluster deployed by Flux from main.
   - type: textarea
     id: problem
     attributes:

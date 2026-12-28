@@ -22,6 +22,9 @@ WORKLOAD_KINDS = {
     "Job",
     "CronJob",
 }
+# Losing one of these loses data or credentials, so Flux must never prune them.
+PRUNE_PROTECTED_KINDS = {"Namespace", "PersistentVolume", "PersistentVolumeClaim", "Secret"}
+PRUNE_ANNOTATION = "kustomize.toolkit.fluxcd.io/prune"
 HOST_NAMESPACE_FIELDS = ("hostNetwork", "hostPID", "hostIPC")
 # Pod Security "restricted" permits adding only NET_BIND_SERVICE.
 ALLOWED_ADDED_CAPABILITIES = {"NET_BIND_SERVICE"}
@@ -208,6 +211,24 @@ def findings(paths: Iterable[pathlib.Path]) -> list[Finding]:
     return sorted(result)
 
 
+def unprotected_from_pruning(paths: Iterable[pathlib.Path]) -> list[str]:
+    """Return errors for stateful resources that Flux pruning could delete."""
+    errors: list[str] = []
+    for path in paths:
+        for document, source in documents(path):
+            kind = document.get("kind")
+            if kind not in PRUNE_PROTECTED_KINDS:
+                continue
+            metadata = as_mapping(document.get("metadata"))
+            annotations = as_mapping(metadata.get("annotations"))
+            if annotations.get(PRUNE_ANNOTATION) != "disabled":
+                errors.append(
+                    f"missing annotation {PRUNE_ANNOTATION}: disabled on "
+                    f"{kind}/{metadata.get('name')} ({source})"
+                )
+    return errors
+
+
 def load_exceptions(path: pathlib.Path, today: dt.date) -> set[tuple[str, str, str]]:
     """Load, validate, and flatten current runtime-policy exceptions."""
     loaded_config = cast(object, yaml.safe_load(path.read_text(encoding="utf-8")))
@@ -261,10 +282,11 @@ def load_exceptions(path: pathlib.Path, today: dt.date) -> set[tuple[str, str, s
 def validate(
     paths: Iterable[pathlib.Path], exception_path: pathlib.Path, today: dt.date
 ) -> list[str]:
-    """Return missing-hardening and stale-exception errors."""
+    """Return missing-hardening, stale-exception and prune-protection errors."""
+    paths = list(paths)
     exceptions = load_exceptions(exception_path, today)
     used: set[tuple[str, str, str]] = set()
-    errors: list[str] = []
+    errors = unprotected_from_pruning(paths)
     for finding in findings(paths):
         key = (finding.resource, finding.container, finding.control)
         if key in exceptions:
@@ -296,7 +318,8 @@ def main() -> int:
     args = parse_args()
     paths = args.paths or sorted(
         path
-        for path in pathlib.Path("k8s/apps").glob("*/manifests/**/*")
+        for folder in ("manifests", "release")
+        for path in pathlib.Path("k8s/apps").glob(f"*/{folder}/**/*")
         if path.suffix in {".yaml", ".yml"}
     )
     try:

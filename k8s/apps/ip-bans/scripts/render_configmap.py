@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render manifests/script-configmap.yaml from sync_ip_bans.py.
 
-ArgoCD applies the manifests directory as plain YAML, so the script is embedded
+Flux applies the manifests directory as plain YAML, so the script is embedded
 in a ConfigMap. Run this after editing the script; a unit test fails while the
 two differ.
 """

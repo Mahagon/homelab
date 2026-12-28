@@ -35,7 +35,6 @@ IMAGE_IGNORE_FILES = {
         ".github/security/trivy/home-assistant.ignore"
     ),
     "ghcr.io/renovatebot/renovate": ".github/security/trivy/renovate.ignore",
-    "quay.io/argoproj/argocd": ".github/security/trivy/argocd.ignore",
     "registry.k8s.io/external-dns/external-dns": (
         ".github/security/trivy/external-dns.ignore"
     ),

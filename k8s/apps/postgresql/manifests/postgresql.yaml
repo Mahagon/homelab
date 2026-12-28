@@ -3,8 +3,6 @@ kind: ConfigMap
 metadata:
   name: postgresql-initdb
   namespace: postgresql
-  annotations:
-    argocd.argoproj.io/sync-wave: "0"
 data:
   create-databases.sql: |
     CREATE DATABASE paperless;
@@ -21,8 +19,6 @@ kind: ConfigMap
 metadata:
   name: postgresql-config
   namespace: postgresql
-  annotations:
-    argocd.argoproj.io/sync-wave: "0"
 data:
   postgresql.conf: |
     shared_buffers = 64MB
@@ -36,8 +32,6 @@ kind: Service
 metadata:
   name: postgresql
   namespace: postgresql
-  annotations:
-    argocd.argoproj.io/sync-wave: "1"
 spec:
   selector:
     app: postgresql
@@ -50,8 +44,6 @@ kind: StatefulSet
 metadata:
   name: postgresql
   namespace: postgresql
-  annotations:
-    argocd.argoproj.io/sync-wave: "1"
 spec:
   serviceName: postgresql
   replicas: 1

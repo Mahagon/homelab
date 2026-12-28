@@ -5,9 +5,9 @@
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue)](LICENSE.md)
 
 My home server, defined in Git: one small PC running Fedora CoreOS and K3s,
-with Argo CD deploying every app from this repository.
+with Flux deploying every app from this repository.
 
-[![Architecture: Argo CD deploys the apps from GitHub, the home network reaches them through Traefik, and Alexa reaches only Home Assistant through a Cloudflare Tunnel](docs/diagrams/architecture.svg)](docs/diagrams/architecture.mmd)
+[![Architecture: Flux deploys the apps from GitHub, the home network reaches them through Traefik, and Alexa reaches only Home Assistant through a Cloudflare Tunnel](docs/diagrams/architecture.svg)](docs/diagrams/architecture.mmd)
 
 ## Apps
 
@@ -18,7 +18,6 @@ with Argo CD deploying every app from this repository.
 | <img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/jellyfin.svg" width="24" height="24" alt=""> | [Jellyfin](k8s/apps/jellyfin) | Media server | `jellyfin.<your-domain>` |
 | <img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/vaultwarden.svg" width="24" height="24" alt=""> | [Vaultwarden](k8s/apps/vaultwarden) | Password manager | `vault.<your-domain>` |
 | <img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/forgejo.svg" width="24" height="24" alt=""> | [Forgejo](k8s/apps/forgejo) | Git hosting | `git.<your-domain>` |
-| <img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/argo-cd.svg" width="24" height="24" alt=""> | [Argo CD](k8s/apps/argocd) | Deploys everything here | `argocd.<your-domain>` |
 
 All of these addresses work only on the home network. The only thing exposed to
 the internet is a Cloudflare Tunnel hostname that lets Amazon's Alexa service
@@ -29,6 +28,7 @@ talk to Home Assistant.
 
 | Purpose | Components |
 | --- | --- |
+| Deployment | [Flux](docs/flux.md) |
 | Ingress, DNS and TLS | Traefik, external-dns, cert-manager, cloudflared |
 | Data | PostgreSQL, Redis, local-path storage |
 | Secrets | kubernetes-secret-generator, kubernetes-replicator |
@@ -53,6 +53,7 @@ talk to Home Assistant.
 | Guide | Contents |
 | --- | --- |
 | [Installation](docs/installation.md) | From an empty disk to a running cluster |
+| [Flux](docs/flux.md) | Adding apps, updating Flux and data protection |
 | [Storage and backups](docs/backup.md) | Disk layout, schedule, retention and the restic password |
 | [K3s upgrade](K3s_upgrade.md) | Moving to the next minor version |
 | [Home Assistant and Alexa](docs/home-assistant-alexa.md) | Lambda, Cloudflare Tunnel and OpenTofu |

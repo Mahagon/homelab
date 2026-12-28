@@ -120,7 +120,7 @@ CI produces reproducible evidence through:
   `NET_BIND_SERVICE`.
 - Trivy IaC, deployed-image, and repository-wide secret scans. The deployed
   inventory includes explicit raw-manifest images and images discovered by
-  rendering every Argo CD Helm source.
+  rendering every Flux HelmRelease.
 - Kubeconform schema validation of raw and rendered Helm resources.
 - Lambda authorization, error, timeout, and log-redaction unit tests.
 - Renovate-only compatibility checks that render changed Helm charts, validate

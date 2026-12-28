@@ -2,31 +2,24 @@
 set -euo pipefail
 
 # ============================================================
-# Bootstrap ArgoCD on K3s
+# Bootstrap Flux on K3s
 # Run from your workstation with kubectl configured
 #
 # Environment variables (will prompt if not set):
-#   REPO_URL      - git repo URL, e.g. git@github.com:You/homelab.git
 #   DOMAIN        - your domain, e.g. example.com
 #   EMAIL         - ACME/Let's Encrypt email, e.g. you@example.com
-#   SSH_KEY_FILE  - path to SSH private key for repo access (default: ~/.ssh/id_ed25519_argocd)
+#   KUBE_CONTEXT  - kube context to use (default: default)
 #
-# DOMAIN and EMAIL are stored in a cluster Secret and injected
-# into manifests at ArgoCD sync time via the envsubst CMP -
-# they are never written to git.
+# DOMAIN and EMAIL are stored in a cluster Secret and filled into
+# the manifests by Flux - they are never written to git.
 # ============================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FLUX_DIR="$SCRIPT_DIR/../flux/flux-system"
 
 # ---- Gather configuration ----
 
-if [[ -z "${REPO_URL:-}" ]]; then
-  read -rp "Git repo URL (e.g. git@github.com:You/homelab.git): " REPO_URL
-fi
-
-if [[ -z "${KUBE_CONTEXT:-}" ]]; then
-  KUBE_CONTEXT="default"
-fi
+KUBE_CONTEXT="${KUBE_CONTEXT:-default}"
 
 kubectl config get-contexts "$KUBE_CONTEXT" &>/dev/null || {
   echo "Error: kube context '$KUBE_CONTEXT' not found. Available contexts:"
@@ -36,7 +29,6 @@ kubectl config get-contexts "$KUBE_CONTEXT" &>/dev/null || {
 
 # Pin every call to the selected context without changing the user's current one.
 kubectl() { command kubectl --context "$KUBE_CONTEXT" "$@"; }
-helm() { command helm --kube-context "$KUBE_CONTEXT" "$@"; }
 
 # Print a JSON document built from environment variables, so secret values are
 # escaped correctly and never appear in a process's argument list.
@@ -44,9 +36,9 @@ json_from_env() { python3 -c "$1"; }
 
 # Try to read DOMAIN/EMAIL from an existing cluster secret before prompting
 if [[ -z "${DOMAIN:-}" ]] || [[ -z "${EMAIL:-}" ]]; then
-  if kubectl get secret homelab-config --namespace argocd &>/dev/null; then
-    DOMAIN="${DOMAIN:-$(kubectl get secret homelab-config --namespace argocd -o jsonpath='{.data.domain}' | base64 -d)}"
-    EMAIL="${EMAIL:-$(kubectl get secret homelab-config --namespace argocd -o jsonpath='{.data.email}' | base64 -d)}"
+  if kubectl get secret homelab-config --namespace flux-system &>/dev/null; then
+    DOMAIN="${DOMAIN:-$(kubectl get secret homelab-config --namespace flux-system -o jsonpath='{.data.DOMAIN}' | base64 -d)}"
+    EMAIL="${EMAIL:-$(kubectl get secret homelab-config --namespace flux-system -o jsonpath='{.data.EMAIL}' | base64 -d)}"
   fi
 fi
 if [[ -z "${DOMAIN:-}" ]]; then
@@ -65,62 +57,27 @@ if [[ ! "$EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]]; then
   exit 1
 fi
 
-SSH_KEY_FILE="${SSH_KEY_FILE:-${HOME}/.ssh/id_ed25519_argocd}"
-
-# Install the same chart version Argo CD later manages itself, avoiding an
-# upgrade or downgrade on its first self-sync.
-ARGOCD_CHART_VERSION="$(awk '/chart: argo-cd/ { found = 1 } found && /targetRevision:/ { print $2; exit }' \
-  "$SCRIPT_DIR/../apps/argocd/application.yaml")"
-if [[ -z "$ARGOCD_CHART_VERSION" ]]; then
-  echo "Error: could not read the argo-cd chart version from k8s/apps/argocd/application.yaml" >&2
-  exit 1
-fi
-
 # ---- Bootstrap ----
 
-echo "==> Creating namespaces..."
-kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
-kubectl create namespace cert-manager --dry-run=client -o yaml | kubectl apply -f -
-kubectl create namespace external-dns --dry-run=client -o yaml | kubectl apply -f -
+echo "==> Installing the Flux controllers..."
+kubectl apply --server-side -f "$FLUX_DIR/components.yaml"
+for controller in source-controller kustomize-controller helm-controller; do
+  kubectl --namespace flux-system rollout status "deployment/$controller" --timeout=5m
+done
 
-if kubectl get secret homelab-config --namespace argocd &>/dev/null; then
+if kubectl get secret homelab-config --namespace flux-system &>/dev/null; then
   echo "==> homelab-config secret already exists, skipping."
 else
   echo "==> Storing domain config in cluster (never written to git)..."
   kubectl create secret generic homelab-config \
-    --namespace argocd \
-    --from-literal=domain="$DOMAIN" \
-    --from-literal=email="$EMAIL" \
+    --namespace flux-system \
+    --from-literal=DOMAIN="$DOMAIN" \
+    --from-literal=EMAIL="$EMAIL" \
     --dry-run=client -o yaml | kubectl apply -f -
 fi
 
-echo "==> Applying ArgoCD CMP plugin config..."
-kubectl apply -f "$SCRIPT_DIR/argocd-cmp.yaml"
-
-echo "==> Installing ArgoCD via Helm..."
-helm repo add argo https://argoproj.github.io/argo-helm
-helm repo update
-
-ARGOCD_VALUES=$(sed "s|\${DOMAIN}|${DOMAIN}|g; s|\${EMAIL}|${EMAIL}|g" "$SCRIPT_DIR/argocd-values.yaml")
-
-helm upgrade --install argocd argo/argo-cd \
-  --version "$ARGOCD_CHART_VERSION" \
-  --namespace argocd \
-  --values <(echo "$ARGOCD_VALUES") \
-  --set "global.domain=argocd.${DOMAIN}" \
-  --wait
-
-echo "==> Creating repo credential secret (managed outside Helm)..."
-kubectl create secret generic argocd-repo-homelab \
-  --namespace argocd \
-  --from-literal=type=git \
-  --from-literal=url="$REPO_URL" \
-  --from-file=sshPrivateKey="$SSH_KEY_FILE" \
-  --dry-run=client -o yaml | kubectl apply -f -
-kubectl label secret argocd-repo-homelab \
-  --namespace argocd \
-  argocd.argoproj.io/secret-type=repository \
-  --overwrite
+kubectl create namespace cert-manager --dry-run=client -o yaml | kubectl apply -f -
+kubectl create namespace external-dns --dry-run=client -o yaml | kubectl apply -f -
 
 _cf_external_dns_exists=false
 _cf_cert_manager_exists=false
@@ -150,36 +107,6 @@ else
       --from-file=api-token=<(printf '%s' "$CF_TOKEN") \
       --dry-run=client -o yaml | kubectl apply -f -
   fi
-fi
-
-_argocd_oauth_exists=false
-if kubectl get secret argocd-secret --namespace argocd &>/dev/null; then
-  _existing_client_id="$(kubectl get secret argocd-secret --namespace argocd -o jsonpath='{.data.dex\.github\.clientID}' 2>/dev/null)"
-  [[ -n "$_existing_client_id" ]] && _argocd_oauth_exists=true
-fi
-
-if [[ "$_argocd_oauth_exists" == "true" ]]; then
-  echo "==> ArgoCD GitHub OAuth already configured in argocd-secret, skipping."
-else
-  echo "==> Configuring GitHub OAuth for ArgoCD..."
-  echo ""
-  echo "Create a GitHub OAuth App at https://github.com/settings/developers"
-  echo "  Homepage URL:  https://argocd.${DOMAIN}"
-  echo "  Callback URL:  https://argocd.${DOMAIN}/api/dex/callback"
-  echo ""
-  read -rp "  GitHub OAuth Client ID: " ARGOCD_GH_CLIENT_ID
-  read -rsp "  GitHub OAuth Client Secret: " ARGOCD_GH_CLIENT_SECRET
-  echo ""
-
-  export ARGOCD_GH_CLIENT_ID ARGOCD_GH_CLIENT_SECRET
-  json_from_env 'import json, os; print(json.dumps({"stringData": {
-      "dex.github.clientID": os.environ["ARGOCD_GH_CLIENT_ID"],
-      "dex.github.clientSecret": os.environ["ARGOCD_GH_CLIENT_SECRET"]}}))' |
-    kubectl patch secret argocd-secret \
-      --namespace argocd \
-      --type merge \
-      --patch-file /dev/stdin
-  unset ARGOCD_GH_CLIENT_SECRET
 fi
 
 kubectl create namespace paperless --dry-run=client -o yaml | kubectl apply -f -
@@ -261,12 +188,11 @@ else
     --dry-run=client -o yaml | kubectl apply -f -
 fi
 
-echo "==> Retrieving ArgoCD initial admin password..."
-echo "    Password: $(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d)"
-echo ""
+# Last, so that every Secret above exists before Flux deploys the apps.
+echo "==> Starting the sync from git..."
+kubectl apply --server-side -f "$FLUX_DIR/sync.yaml"
 
-echo "==> Bootstrap complete!"
-echo "    Next: kubectl apply -f k8s/apps/app-of-apps.yaml"
 echo ""
-echo "    ArgoCD will deploy all apps. The envsubst CMP will inject"
-echo "    \${DOMAIN} and \${EMAIL} into manifests at sync time."
+echo "==> Bootstrap complete!"
+echo "    Flux now deploys all apps. Watch the progress with:"
+echo "    kubectl get kustomizations --namespace flux-system --watch"

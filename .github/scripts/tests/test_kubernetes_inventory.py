@@ -99,11 +99,11 @@ spec:
         """Deduplicate targets and select repository-specific allowlists."""
         cloudflared = "cloudflare/cloudflared:1@sha256:" + "a" * 64
         app = "ghcr.io/example/app:2@sha256:" + "b" * 64
-        argocd = "quay.io/argoproj/argocd:v3.5.2@sha256:" + "c" * 64
-        entries = inventory.matrix_entries({cloudflared, app, argocd}, {app})
+        external_dns = "registry.k8s.io/external-dns/external-dns:v0.22.0@sha256:" + "c" * 64
+        entries = inventory.matrix_entries({cloudflared, app, external_dns}, {app})
 
         self.assertEqual(
-            [entry["image"] for entry in entries], [cloudflared, app, argocd]
+            [entry["image"] for entry in entries], [cloudflared, app, external_dns]
         )
         self.assertEqual(entries[0]["source"], "raw")
         self.assertEqual(
@@ -114,7 +114,7 @@ spec:
         self.assertEqual(entries[1]["ignorefile"], inventory.DEFAULT_IGNORE)
         self.assertEqual(
             entries[2]["ignorefile"],
-            inventory.IMAGE_IGNORE_FILES["quay.io/argoproj/argocd"],
+            inventory.IMAGE_IGNORE_FILES["registry.k8s.io/external-dns/external-dns"],
         )
 
     def test_renovate_uses_its_image_specific_allowlist(self) -> None:
@@ -160,19 +160,28 @@ spec:
         self.assertEqual(inventory.scan_category(old), inventory.scan_category(new))
 
     def test_helm_sources_can_be_loaded_from_historical_text(self) -> None:
-        """Load Helm source metadata from historical Application YAML."""
+        """Load Helm source metadata from historical HelmRelease YAML."""
         text = """
-apiVersion: argoproj.io/v1alpha1
-kind: Application
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
 metadata:
   name: example
 spec:
-  source:
-    repoURL: https://example.invalid/charts
-    chart: example
-    targetRevision: 1.2.3
-  destination:
-    namespace: example
+  url: https://example.invalid/charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: example
+  namespace: example
+spec:
+  chart:
+    spec:
+      chart: example
+      version: 1.2.3
+      sourceRef:
+        kind: HelmRepository
+        name: example
 """
         sources = inventory.helm_sources_from_text(text)
         self.assertEqual(len(sources), 1)
