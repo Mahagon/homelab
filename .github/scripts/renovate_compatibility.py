@@ -18,6 +18,9 @@ PLACEHOLDERS = {
     "${DOMAIN}": "example.invalid",
     "${EMAIL}": "security@example.com",
 }
+# Files that may declare a Helm chart: Argo CD Applications and, for apps that
+# already moved to Flux, HelmReleases with their HelmRepository.
+HELM_SOURCE_FILES = {"application.yaml", "helmrelease.yaml"}
 ADDED_IMAGE = re.compile(r"^\+(?!\+\+).*?\bimage:\s*[\"']?([^\s\"'#]+)")
 CommandRunner = Callable[[Sequence[str]], str]
 YamlMap = dict[str, object]
@@ -116,15 +119,68 @@ def helm_sources(document: object) -> list[HelmSource]:
     return result
 
 
+def helm_repositories(documents: Iterable[object]) -> dict[str, str]:
+    """Map Flux HelmRepository names to their URLs."""
+    return {
+        str(as_mapping(document.get("metadata")).get("name")): str(
+            as_mapping(document.get("spec")).get("url")
+        )
+        for value in documents
+        if (document := as_mapping(value)).get("kind") == "HelmRepository"
+    }
+
+
+def helm_release_source(
+    document: YamlMap, repositories: dict[str, str]
+) -> HelmSource:
+    """Extract the renderable Helm source from a Flux HelmRelease."""
+    metadata = as_mapping(document.get("metadata"))
+    spec = as_mapping(document.get("spec"))
+    name = str(metadata.get("name") or "release")
+    if spec.get("valuesFrom"):
+        raise ValueError(f"HelmRelease {name}: valuesFrom is not supported")
+    chart = as_mapping(as_mapping(spec.get("chart")).get("spec"))
+    repository = str(as_mapping(chart.get("sourceRef")).get("name"))
+    if repository not in repositories:
+        raise ValueError(
+            f"HelmRelease {name}: HelmRepository {repository} is not in the same file"
+        )
+    missing = [key for key in ("chart", "version") if not chart.get(key)]
+    if missing:
+        raise ValueError(f"HelmRelease {name} is missing: {', '.join(missing)}")
+    values = as_mapping(spec.get("values"))
+    return HelmSource(
+        application=name,
+        namespace=str(metadata.get("namespace") or "default"),
+        repository=repositories[repository],
+        chart=str(chart["chart"]),
+        version=str(chart["version"]),
+        values=yaml.safe_dump(values, sort_keys=False) if values else "",
+    )
+
+
+def helm_sources_from_text(text: str) -> list[HelmSource]:
+    """Parse Helm sources from Argo CD Applications and Flux HelmReleases."""
+    documents = list(cast(Iterable[object], yaml.safe_load_all(text)))
+    repositories = helm_repositories(documents)
+    sources: list[HelmSource] = []
+    for value in documents:
+        document = as_mapping(value)
+        if document.get("kind") == "HelmRelease":
+            sources.append(helm_release_source(document, repositories))
+        else:
+            sources.extend(helm_sources(document))
+    return sources
+
+
+def is_helm_source_path(path: Path) -> bool:
+    """Return whether a repository path may declare a Helm chart."""
+    return path.as_posix().startswith("k8s/apps/") and path.name in HELM_SOURCE_FILES
+
+
 def load_helm_sources(path: Path) -> list[HelmSource]:
     """Load every renderable Helm source declared in a YAML file."""
-    sources: list[HelmSource] = []
-    documents = cast(
-        Iterable[object], yaml.safe_load_all(path.read_text(encoding="utf-8"))
-    )
-    for document in documents:
-        sources.extend(helm_sources(document))
-    return sources
+    return helm_sources_from_text(path.read_text(encoding="utf-8"))
 
 
 def added_image_references(diff: str) -> list[str]:
@@ -268,14 +324,11 @@ def render_helm_sources(
     kubernetes_version: str,
     runner: CommandRunner = run,
 ) -> int:
-    """Render Helm sources referenced by the provided Application paths."""
+    """Render Helm sources declared in the provided paths."""
     output.mkdir(parents=True, exist_ok=True)
     count = 0
     for path in application_paths:
-        if (
-            not path.as_posix().startswith("k8s/apps/")
-            or path.name != "application.yaml"
-        ):
+        if not is_helm_source_path(path):
             continue
         for index, source in enumerate(load_helm_sources(path), start=1):
             release = safe_name(f"{source.application}-{source.chart}")

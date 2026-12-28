@@ -1,0 +1,16 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: ip-bans
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./k8s/apps/ip-bans/manifests
+  prune: false
+  wait: true
+  targetNamespace: ip-bans
+  sourceRef:
+    kind: GitRepository
+    name: homelab

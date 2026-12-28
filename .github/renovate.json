@@ -22,6 +22,11 @@
       "/k8s/apps/.+/application\\.yaml$/"
     ]
   },
+  "flux": {
+    "managerFilePatterns": [
+      "/k8s/apps/.+/helmrelease\\.yaml$/"
+    ]
+  },
   "kubernetes": {
     "managerFilePatterns": [
       "/k8s/apps/.+/manifests/.+\\.yaml$/"
