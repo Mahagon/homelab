@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="980" height="548" viewBox="0 0 980 548" role="img" aria-labelledby="title desc">
   <title id="title">Homelab architecture</title>
-  <desc id="desc">Argo CD pulls this repository from GitHub and deploys the apps to K3s on Fedora CoreOS. Devices on the home network reach the apps through Traefik. Alexa reaches only Home Assistant, through a Cloudflare Tunnel. external-dns and cert-manager update Cloudflare DNS. Apps store data on an SSD and an HDD, restic backs it up to a USB drive, and Grafana Alloy sends telemetry to Grafana Cloud.</desc>
+  <desc id="desc">Flux pulls this repository from GitHub and deploys the apps to K3s on Fedora CoreOS. Devices on the home network reach the apps through Traefik. Alexa reaches only Home Assistant, through a Cloudflare Tunnel. external-dns and cert-manager update Cloudflare DNS. Apps store data on an SSD and an HDD, restic backs it up to a USB drive, and Grafana Alloy sends telemetry to Grafana Cloud.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
@@ -36,7 +36,7 @@
   <text class="label" x="850" y="55">Cloudflare DNS</text>
   <text class="small" x="850" y="74">records and DNS-01</text>
   <rect class="accent" x="30" y="184" width="200" height="62" rx="10"/>
-  <text class="label" x="130" y="211">Argo CD</text>
+  <text class="label" x="130" y="211">Flux</text>
   <text class="small" x="130" y="230">GitOps</text>
   <rect class="accent" x="270" y="184" width="200" height="62" rx="10"/>
   <text class="label" x="370" y="211">Traefik</text>

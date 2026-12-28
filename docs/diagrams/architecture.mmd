@@ -7,7 +7,7 @@ flowchart TD
     GrafanaCloud["Grafana Cloud"]
 
     subgraph Cluster["K3s on Fedora CoreOS"]
-        ArgoCD["Argo CD"]
+        Flux["Flux"]
         Traefik["Traefik ingress"]
         Cloudflared["cloudflared"]
         ExternalDNS["external-dns"]
@@ -17,9 +17,9 @@ flowchart TD
         Apps["Paperless-ngx, Jellyfin, Vaultwarden, Forgejo"]
     end
 
-    ArgoCD -->|pulls main| GitHub
-    ArgoCD -->|deploys| HomeAssistant
-    ArgoCD -->|deploys| Apps
+    Flux -->|pulls main| GitHub
+    Flux -->|deploys| HomeAssistant
+    Flux -->|deploys| Apps
     LAN -->|HTTPS| Traefik
     Traefik --> HomeAssistant
     Traefik --> Apps

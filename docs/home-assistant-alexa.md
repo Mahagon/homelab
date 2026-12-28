@@ -33,7 +33,7 @@ CDN anyway).
 The infrastructure is intentionally split into three trust domains:
 
 - OpenTofu manages AWS, Cloudflare Tunnel configuration, and public DNS.
-- Argo CD manages the two `cloudflared` connectors and Home Assistant YAML.
+- Flux manages the two `cloudflared` connectors and Home Assistant YAML.
 - A local helper transfers the tunnel token from encrypted OpenTofu state to a
   Kubernetes Secret. The token is never committed.
 
@@ -277,7 +277,7 @@ The node arguments must not contain `--disable-network-policy true`. Existing
 clusters created before this setting was changed may continue reporting that
 flag until K3s is restarted with the corrected configuration.
 
-After Argo CD has created the `cloudflared` namespace, transfer the connector
+After Flux has created the `cloudflared` namespace, transfer the connector
 token without writing it to disk:
 
 ```bash
@@ -474,7 +474,7 @@ rules as part of this change.
 
 ## 9. Prepare Home Assistant
 
-Argo CD mounts the Alexa package as
+Flux mounts the Alexa package as
 `/config/integrations/alexa.yaml`. Validate it before restarting if Home
 Assistant has not rolled automatically:
 

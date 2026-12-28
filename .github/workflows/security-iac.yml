@@ -287,24 +287,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -rlF -e '${DOMAIN}' -e '${EMAIL}' k8s/apps/*/manifests/*.yaml |
-            while read -r manifest; do
-              dirname "$(dirname "$manifest")"
-            done |
+          grep -rlF -e '${DOMAIN}' -e '${EMAIL}' k8s/apps/*/*/*.yaml |
+            cut -d/ -f3 |
             sort -u |
-            while read -r app_dir; do
-              application="$app_dir/application.yaml"
-              flux="k8s/flux/apps/$(basename "$app_dir").yaml"
-              if [[ -f "$flux" ]]; then
-                if ! grep -qF "name: homelab-config" "$flux"; then
-                  echo "::error file=$flux::Manifests use ${DOMAIN}, but this Kustomization does not substitute from homelab-config."
-                  exit 1
-                fi
-                continue
-              fi
-              if ! grep -A3 -F "path: $app_dir/manifests" "$application" |
-                grep -qF "name: envsubst"; then
-                echo "::error file=$application::Manifests use ${DOMAIN}, but this Application does not select the envsubst plugin."
+            while read -r app; do
+              flux="k8s/flux/apps/$app.yaml"
+              if ! grep -qsF "name: homelab-config" "$flux"; then
+                echo "::error file=$flux::The $app manifests use placeholders, but this Kustomization does not substitute from homelab-config."
                 exit 1
               fi
             done

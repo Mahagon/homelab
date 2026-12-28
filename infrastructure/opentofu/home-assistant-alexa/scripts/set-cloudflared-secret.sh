@@ -28,7 +28,7 @@ kubectl_args=()
 [[ -z "$kube_context" ]] || kubectl_args+=(--context "$kube_context")
 
 kubectl "${kubectl_args[@]}" get namespace cloudflared >/dev/null 2>&1 \
-  || die "Namespace 'cloudflared' does not exist. Sync the Argo CD cloudflared application first."
+  || die "Namespace 'cloudflared' does not exist. Let Flux deploy cloudflared first."
 
 token="$(tofu "-chdir=$tofu_directory" output -raw cloudflared_tunnel_token)" || token=""
 [[ -n "${token//[[:space:]]/}" ]] || die "Unable to read cloudflared_tunnel_token from OpenTofu state."

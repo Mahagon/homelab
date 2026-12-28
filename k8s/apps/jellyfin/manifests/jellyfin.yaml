@@ -4,7 +4,6 @@ metadata:
   name: jellyfin-config
   namespace: jellyfin
   annotations:
-    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   accessModes: [ReadWriteOnce]
@@ -19,7 +18,6 @@ metadata:
   name: jellyfin-media
   namespace: jellyfin
   annotations:
-    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   accessModes: [ReadWriteOnce]

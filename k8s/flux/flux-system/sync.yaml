@@ -1,5 +1,4 @@
-# Flux manages itself and the apps listed in k8s/flux/apps/. Every other app is
-# still deployed by Argo CD; see docs/flux-migration.md.
+# Flux manages itself and the apps listed in k8s/flux/apps/; see docs/flux.md.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata:

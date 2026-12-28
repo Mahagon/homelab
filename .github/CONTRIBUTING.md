@@ -3,7 +3,7 @@
 This repository runs one person's home lab. It is public so others can read it,
 borrow ideas and fork it, and issues and pull requests are welcome. Changes
 still have to fit this particular setup: a single Fedora CoreOS node with K3s,
-deployed by Argo CD from `main`. Changes that only make sense for a different
+deployed by Flux from `main`. Changes that only make sense for a different
 cluster belong in your fork.
 
 By taking part you agree to follow the [code of conduct](CODE_OF_CONDUCT.md).
@@ -31,7 +31,7 @@ requests or logs.
    - Manifests keep the `${DOMAIN}` and `${EMAIL}` placeholders. Never commit a
      real domain, secret, `*.tfvars`, OpenTofu state or `.ign` file.
    - New apps go in `k8s/apps/<name>/manifests/` with a Flux Kustomization in
-     `k8s/flux/apps/<name>.yaml` (see `docs/flux-migration.md`), and must pass the Pod Security, NetworkPolicy and
+     `k8s/flux/apps/<name>.yaml` (see `docs/flux.md`), and must pass the Pod Security, NetworkPolicy and
      service-account-token checks in `.github/scripts/kubernetes_policy.py`.
    - Pin images by version or digest and GitHub Actions by commit SHA.
      Renovate handles updates.

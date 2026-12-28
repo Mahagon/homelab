@@ -18,9 +18,8 @@ PLACEHOLDERS = {
     "${DOMAIN}": "example.invalid",
     "${EMAIL}": "security@example.com",
 }
-# Files that may declare a Helm chart: Argo CD Applications and, for apps that
-# already moved to Flux, HelmReleases with their HelmRepository.
-HELM_SOURCE_FILES = {"application.yaml", "helmrelease.yaml"}
+# Declares a chart as a Flux HelmRelease together with its HelmRepository.
+HELM_SOURCE_FILE = "helmrelease.yaml"
 ADDED_IMAGE = re.compile(r"^\+(?!\+\+).*?\bimage:\s*[\"']?([^\s\"'#]+)")
 CommandRunner = Callable[[Sequence[str]], str]
 YamlMap = dict[str, object]
@@ -74,51 +73,6 @@ def substitute_placeholders(value: str) -> str:
     return value
 
 
-def helm_sources(document: object) -> list[HelmSource]:
-    """Extract renderable Helm sources from an Argo CD Application."""
-    document = as_mapping(document)
-    if document.get("kind") != "Application":
-        return []
-
-    metadata = as_mapping(document.get("metadata"))
-    spec = as_mapping(document.get("spec"))
-    destination = as_mapping(spec.get("destination"))
-    candidates: list[YamlMap] = []
-    source = as_mapping(spec.get("source"))
-    if source:
-        candidates.append(source)
-    candidates.extend(
-        candidate
-        for value in as_list(spec.get("sources"))
-        if (candidate := as_mapping(value))
-    )
-
-    result: list[HelmSource] = []
-    for source in candidates:
-        if "chart" not in source:
-            continue
-        required = ("repoURL", "chart", "targetRevision")
-        missing = [key for key in required if not source.get(key)]
-        if missing:
-            raise ValueError(f"Helm source is missing: {', '.join(missing)}")
-        helm = as_mapping(source.get("helm"))
-        if helm.get("valueFiles"):
-            raise ValueError(
-                "Helm valueFiles are not supported by the compatibility renderer"
-            )
-        result.append(
-            HelmSource(
-                application=str(metadata.get("name") or "application"),
-                namespace=str(destination.get("namespace") or "default"),
-                repository=str(source["repoURL"]),
-                chart=str(source["chart"]),
-                version=str(source["targetRevision"]),
-                values=str(helm.get("values") or ""),
-            )
-        )
-    return result
-
-
 def helm_repositories(documents: Iterable[object]) -> dict[str, str]:
     """Map Flux HelmRepository names to their URLs."""
     return {
@@ -160,22 +114,19 @@ def helm_release_source(
 
 
 def helm_sources_from_text(text: str) -> list[HelmSource]:
-    """Parse Helm sources from Argo CD Applications and Flux HelmReleases."""
+    """Parse Helm sources from Flux HelmReleases."""
     documents = list(cast(Iterable[object], yaml.safe_load_all(text)))
     repositories = helm_repositories(documents)
-    sources: list[HelmSource] = []
-    for value in documents:
-        document = as_mapping(value)
-        if document.get("kind") == "HelmRelease":
-            sources.append(helm_release_source(document, repositories))
-        else:
-            sources.extend(helm_sources(document))
-    return sources
+    return [
+        helm_release_source(document, repositories)
+        for value in documents
+        if (document := as_mapping(value)).get("kind") == "HelmRelease"
+    ]
 
 
 def is_helm_source_path(path: Path) -> bool:
     """Return whether a repository path may declare a Helm chart."""
-    return path.as_posix().startswith("k8s/apps/") and path.name in HELM_SOURCE_FILES
+    return path.as_posix().startswith("k8s/apps/") and path.name == HELM_SOURCE_FILE
 
 
 def load_helm_sources(path: Path) -> list[HelmSource]:

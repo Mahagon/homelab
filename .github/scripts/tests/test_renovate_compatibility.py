@@ -45,45 +45,6 @@ spec:
 
 
 class CompatibilityTest(unittest.TestCase):
-    def test_parses_single_and_multi_source_applications(self) -> None:
-        """Parse Helm sources from single- and multi-source Applications."""
-        single = {
-            "kind": "Application",
-            "metadata": {"name": "replicator"},
-            "spec": {
-                "source": {
-                    "repoURL": "https://example.invalid/charts",
-                    "chart": "replicator",
-                    "targetRevision": "1.2.3",
-                },
-                "destination": {"namespace": "kube-system"},
-            },
-        }
-        multi = {
-            "kind": "Application",
-            "metadata": {"name": "argocd"},
-            "spec": {
-                "sources": [
-                    {
-                        "repoURL": "https://example.invalid/charts",
-                        "chart": "argocd",
-                        "targetRevision": "4.5.6",
-                        "helm": {"values": "domain: ${DOMAIN}"},
-                    },
-                    {"repoURL": "git@example.invalid:repo.git", "path": "manifests"},
-                ],
-                "destination": {"namespace": "argocd"},
-            },
-        }
-
-        single_sources = compatibility.helm_sources(single)
-        multi_sources = compatibility.helm_sources(multi)
-
-        self.assertEqual(single_sources[0].chart, "replicator")
-        self.assertEqual(single_sources[0].namespace, "kube-system")
-        self.assertEqual(len(multi_sources), 1)
-        self.assertEqual(multi_sources[0].values, "domain: ${DOMAIN}")
-
     def test_parses_flux_helm_release(self) -> None:
         """Resolve a HelmRelease through the HelmRepository in the same file."""
         sources = compatibility.helm_sources_from_text(HELM_RELEASE)
@@ -109,8 +70,11 @@ class CompatibilityTest(unittest.TestCase):
                 compatibility.helm_sources_from_text(changed)
 
     def test_recognizes_helm_source_paths(self) -> None:
-        """Accept both declaration files below k8s/apps and nothing else."""
-        accepted = ("k8s/apps/a/application.yaml", "k8s/apps/a/manifests/helmrelease.yaml")
+        """Accept HelmRelease files below k8s/apps and nothing else."""
+        accepted = (
+            "k8s/apps/a/manifests/helmrelease.yaml",
+            "k8s/apps/a/release/helmrelease.yaml",
+        )
         rejected = ("k8s/apps/a/manifests/vpa.yaml", "k8s/flux/helmrelease.yaml")
         for path in accepted:
             self.assertTrue(compatibility.is_helm_source_path(Path(path)), path)
@@ -189,22 +153,9 @@ class CompatibilityTest(unittest.TestCase):
         """Propagate Helm rendering failures to the compatibility check."""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            application = root / "k8s/apps/example/application.yaml"
-            application.parent.mkdir(parents=True)
-            application.write_text(
-                """kind: Application
-metadata:
-  name: example
-spec:
-  source:
-    repoURL: https://example.invalid/charts
-    chart: example
-    targetRevision: 1.2.3
-  destination:
-    namespace: example
-""",
-                encoding="utf-8",
-            )
+            release = root / "k8s/apps/example/manifests/helmrelease.yaml"
+            release.parent.mkdir(parents=True)
+            release.write_text(HELM_RELEASE, encoding="utf-8")
 
             def failing_runner(command: list[str]) -> str:
                 """Raise a representative Helm rendering failure."""
@@ -215,7 +166,7 @@ spec:
                 os.chdir(root)
                 with self.assertRaisesRegex(RuntimeError, "helm failed"):
                     compatibility.render_helm_sources(
-                        [Path("k8s/apps/example/application.yaml")],
+                        [Path("k8s/apps/example/manifests/helmrelease.yaml")],
                         root / "output",
                         "1.36.3",
                         failing_runner,

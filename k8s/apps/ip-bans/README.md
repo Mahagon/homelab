@@ -49,7 +49,7 @@ banned after a probe.
    - Zone WAF: Read.
 2. Create an AbuseIPDB account and API key. This is optional: without a key the
    import job fails and reporting is skipped.
-3. Apply the `main` OpenTofu root, then let ArgoCD sync this application.
+3. Apply the `main` OpenTofu root, then let Flux deploy this app.
 4. Create the Secret. The script reads the list, account, and zone IDs from
    state and prompts for the token, the key, and the allowlist:
 
@@ -77,7 +77,7 @@ banned after a probe.
 - **Change the allowlist:** rerun the Secret script. The next runs remove
   matching items.
 - **Edit the script:** change `scripts/sync_ip_bans.py`, then run
-  `python k8s/apps/ip-bans/scripts/render_configmap.py`. ArgoCD applies the
+  `python k8s/apps/ip-bans/scripts/render_configmap.py`. Flux applies the
   embedded copy in `manifests/script-configmap.yaml`.
 - **Test:** `python -m unittest discover -s k8s/apps/ip-bans/scripts/tests -p "test_*.py" -v`.
 
