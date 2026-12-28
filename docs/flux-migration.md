@@ -33,6 +33,10 @@ that first, and don't add one.
 Only add `postBuild.substituteFrom` to apps that use the placeholders. Flux
 replaces every `${...}` it finds, including ones meant for scripts.
 
+If someone once ran `kubectl rollout restart` on a plain-manifest workload, Flux
+removes the `restartedAt` annotation on the first apply and the pods restart
+once. Helm charts are not affected.
+
 To move an app back, run `flux suspend kustomization <name>`, revert the pull
 request, and delete the suspended Kustomization. Pruning is off, so deleting it
 leaves the workloads running.
