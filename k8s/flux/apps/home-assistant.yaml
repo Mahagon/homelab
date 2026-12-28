@@ -1,0 +1,23 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-assistant
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  path: ./k8s/apps/home-assistant/manifests
+  prune: false
+  wait: true
+  targetNamespace: home-assistant
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+  dependsOn:
+    - name: postgresql
+    - name: vpa
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: homelab-config
