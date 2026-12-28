@@ -1,34 +1,40 @@
 flowchart TD
-    Internet["Internet"] -->|HTTPS| Traefik
-    RemoteUsers["Alexa (Amazon only)"] -->|HTTPS| CloudflareTunnel["Cloudflare Tunnel"]
-    Git["Git repository"] -->|GitOps| ArgoCD
-    ExternalDNS -->|A records| Cloudflare["Cloudflare DNS"]
-    CertManager -->|DNS-01 challenge| Cloudflare
+    GitHub["GitHub - this repository"]
+    LAN["Home network - browsers and apps"]
+    Alexa["Alexa - AWS Lambda"]
+    DNS["Cloudflare DNS"]
+    Tunnel["Cloudflare Tunnel"]
+    GrafanaCloud["Grafana Cloud"]
 
-    Hardware["GA-J1900N-D3V - 8 GB RAM"] --> FedoraCoreOS["Fedora CoreOS"]
-    FedoraCoreOS --> K3s["K3s cluster"]
-    K3s --> ArgoCD["Argo CD"]
-    K3s --> Traefik["Traefik ingress"]
-    K3s --> CertManager["cert-manager"]
-    K3s --> ExternalDNS["external-dns"]
-    K3s --> Cloudflared["cloudflared - 2 connectors"]
-    K3s --> Replicator["kubernetes-replicator"]
-    K3s --> VPA["Vertical Pod Autoscaler"]
-    K3s --> AppServices["Application services"]
-    AppServices --> HomeAssistant["Home Assistant"]
-    AppServices --> Vaultwarden["Vaultwarden"]
-    AppServices --> Jellyfin["Jellyfin"]
+    subgraph Cluster["K3s on Fedora CoreOS"]
+        ArgoCD["Argo CD"]
+        Traefik["Traefik ingress"]
+        Cloudflared["cloudflared"]
+        ExternalDNS["external-dns"]
+        CertManager["cert-manager"]
+        Alloy["Grafana Alloy"]
+        HomeAssistant["Home Assistant"]
+        Apps["Paperless-ngx, Jellyfin, Vaultwarden, Forgejo"]
+    end
 
-    Traefik --> AppServices
-    ArgoCD -->|reconciles| AppServices
-    Replicator -->|syncs secrets| AppServices
-    VPA -->|adjusts resources| AppServices
-    Cloudflared -->|internal HTTP 8123| HomeAssistant
+    ArgoCD -->|pulls main| GitHub
+    ArgoCD -->|deploys| HomeAssistant
+    ArgoCD -->|deploys| Apps
+    LAN -->|HTTPS| Traefik
+    Traefik --> HomeAssistant
+    Traefik --> Apps
+    Alexa -->|Amazon only| Tunnel
+    Tunnel -->|outbound tunnel| Cloudflared
+    Cloudflared -->|HTTP 8123| HomeAssistant
+    ExternalDNS -->|DNS records| DNS
+    CertManager -->|DNS-01 challenge| DNS
+    Alloy -->|metrics, logs, traces| GrafanaCloud
 
-    SSD["SSD 256 GB - OS, K3s state, fast PVs"]
+    SSD["SSD 256 GB - OS, databases, config"]
     HDD["HDD 4 TB - media, documents"]
-    USB["USB 4 TB - backups, optional"]
-
-    AppServices --> SSD
-    AppServices --> HDD
-    CloudflareTunnel -->|outbound tunnel| Cloudflared
+    USB["USB 4 TB - backups"]
+    HomeAssistant --> SSD
+    Apps --> SSD
+    Apps --> HDD
+    SSD -->|restic| USB
+    HDD -->|restic| USB
