@@ -20,7 +20,7 @@ spec:
               memory: 64Mi
             limits:
               memory: 128Mi
-    - repoURL: git@github.com:Mahagon/homelab.git
+    - repoURL: https://github.com/Mahagon/homelab.git
       targetRevision: main
       path: k8s/apps/kube-state-metrics/manifests
   destination:

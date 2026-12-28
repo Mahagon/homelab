@@ -7,14 +7,12 @@ have both.
 
 ## Install Flux
 
-Flux reads this repository with its own read-only deploy key, stored in the
-Secret `homelab-git` in the `flux-system` namespace. The Secret has three keys:
-`identity`, `identity.pub` and `known_hosts`. Take the host keys from
-`https://api.github.com/meta`, not from an unverified `ssh-keyscan`.
+Flux reads this public repository over HTTPS and needs no credentials. A private
+fork needs a `secretRef` on the GitRepository.
 
 ```bash
 kubectl apply --server-side -f k8s/flux/flux-system/components.yaml
-# Create the homelab-git Secret here.
+# Create the homelab-config Secret here, see below.
 kubectl apply --server-side -f k8s/flux/flux-system/sync.yaml
 kubectl -n flux-system get gitrepositories,kustomizations
 ```
@@ -35,8 +33,9 @@ that first, and don't add one.
 Only add `postBuild.substituteFrom` to apps that use the placeholders. Flux
 replaces every `${...}` it finds, including ones meant for scripts.
 
-To move an app back, set `suspend: true` on its Flux Kustomization, then revert
-the pull request.
+To move an app back, run `flux suspend kustomization <name>`, revert the pull
+request, and delete the suspended Kustomization. Pruning is off, so deleting it
+leaves the workloads running.
 
 ## Update Flux
 

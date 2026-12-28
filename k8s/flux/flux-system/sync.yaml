@@ -7,11 +7,9 @@ metadata:
   namespace: flux-system
 spec:
   interval: 5m
-  url: ssh://git@github.com/Mahagon/homelab.git
+  url: https://github.com/Mahagon/homelab.git
   ref:
     branch: main
-  secretRef:
-    name: homelab-git
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
