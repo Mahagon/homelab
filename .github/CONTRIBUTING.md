@@ -31,8 +31,12 @@ requests or logs.
    - Manifests keep the `${DOMAIN}` and `${EMAIL}` placeholders. Never commit a
      real domain, secret, `*.tfvars`, OpenTofu state or `.ign` file.
    - New apps go in `k8s/apps/<name>/manifests/` with a Flux Kustomization in
-     `k8s/flux/apps/<name>.yaml` (see `docs/flux.md`), and must pass the Pod Security, NetworkPolicy and
-     service-account-token checks in `.github/scripts/kubernetes_policy.py`.
+     `k8s/flux/apps/<name>.yaml`; see [docs/flux.md](../docs/flux.md). They must
+     pass the Pod Security, NetworkPolicy and service-account-token checks in
+     `.github/scripts/kubernetes_policy.py`.
+   - Every PVC, Secret and Namespace manifest needs the annotation
+     `kustomize.toolkit.fluxcd.io/prune: disabled`, so that Flux never deletes
+     data.
    - Pin images by version or digest and GitHub Actions by commit SHA.
      Renovate handles updates.
    - Operator tooling is Bash or Python using only the standard library.

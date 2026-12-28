@@ -16,6 +16,27 @@ kubectl -n flux-system get kustomizations
 kubectl get helmreleases -A
 ```
 
+## Everyday use
+
+Install the CLI with `brew install fluxcd/tap/flux`.
+
+| Task | Command |
+| --- | --- |
+| See what is failing | `flux get all -A --status-selector ready=false` |
+| Read the errors | `flux logs --all-namespaces --level=error` |
+| Deploy a merge right away | `flux reconcile source git homelab` |
+| Pause an app | `flux suspend kustomization <name>` |
+| Resume it | `flux resume kustomization <name>` |
+
+Without a manual reconcile, a merge can take about five minutes to arrive.
+
+Flux reverts manual changes to anything that is defined in git, so pause an app
+before working on it by hand. Use `flux suspend` for that: setting
+`spec.suspend` with `kubectl patch` is undone at the next sync. For a chart,
+suspend its HelmRelease as well.
+
+To roll back a change, revert its pull request.
+
 ## Add an app
 
 Put the manifests in `k8s/apps/<name>/manifests/` and add
