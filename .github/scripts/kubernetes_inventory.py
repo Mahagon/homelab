@@ -9,13 +9,14 @@ import json
 import re
 import subprocess
 from pathlib import Path
-from typing import Any, Iterable, cast
+from typing import Iterable, cast
 
 from renovate_compatibility import (
     HelmSource,
     added_image_references,
     changed_files,
-    helm_sources,
+    helm_sources_from_text,
+    is_helm_source_path,
     render_raw_manifests,
     run,
     safe_name,
@@ -202,20 +203,6 @@ def text_at_revision(revision: str, path: Path) -> str:
     return result.stdout
 
 
-def helm_sources_from_text(text: str) -> list[HelmSource]:
-    """Parse Helm sources from serialized Argo CD Application resources."""
-    import yaml
-
-    sources: list[HelmSource] = []
-    if not text:
-        return sources
-    loaded_documents = cast(Iterable[Any], yaml.safe_load_all(text))
-    for loaded_document in loaded_documents:
-        if isinstance(loaded_document, dict):
-            sources.extend(helm_sources(cast(dict[str, Any], loaded_document)))
-    return sources
-
-
 def render_sources(
     sources: Iterable[HelmSource],
     output: Path,
@@ -253,13 +240,9 @@ def render_sources(
     return images
 
 
-def application_paths(paths: Iterable[Path]) -> list[Path]:
-    """Return Argo CD Application paths from a candidate path collection."""
-    return sorted(
-        path
-        for path in paths
-        if path.as_posix().startswith("k8s/apps/") and path.name == "application.yaml"
-    )
+def helm_source_paths(paths: Iterable[Path]) -> list[Path]:
+    """Return the paths that may declare Helm charts from a candidate collection."""
+    return sorted(path for path in paths if is_helm_source_path(path))
 
 
 def all_kubernetes_yaml() -> list[Path]:
@@ -306,17 +289,17 @@ def inventory_changed(
     )
     raw_images = set(added_image_references(diff))
     helm_images: set[str] = set()
-    for path in application_paths(paths):
+    for path in helm_source_paths(paths):
         base_sources = helm_sources_from_text(text_at_revision(base, path))
         head_sources = helm_sources_from_text(text_at_revision(head, path))
         base_images = render_sources(
             base_sources,
-            output / "base" / safe_name(path.parent.name),
+            output / "base" / safe_name(path.parts[2]),
             kubernetes_version,
         )
         head_images = render_sources(
             head_sources,
-            output / "head" / "helm" / safe_name(path.parent.name),
+            output / "head" / "helm" / safe_name(path.parts[2]),
             kubernetes_version,
         )
         helm_images.update(head_images - base_images)
@@ -329,7 +312,7 @@ def inventory_all(output: Path, kubernetes_version: str) -> tuple[set[str], set[
     raw_images = explicit_image_references(paths)
     render_raw_manifests(raw_manifest_paths(paths), output / "head" / "raw")
     sources: list[HelmSource] = []
-    for path in application_paths(paths):
+    for path in helm_source_paths(paths):
         sources.extend(helm_sources_from_text(path.read_text(encoding="utf-8")))
     helm_images = render_sources(sources, output / "head" / "helm", kubernetes_version)
     return raw_images, helm_images

@@ -283,17 +283,25 @@ jobs:
             k8s/apps/home-assistant/manifests/home-assistant.yaml \
             > .rendered/home-assistant.yaml
 
-      - name: Verify templated applications use envsubst
+      - name: Verify templated applications substitute variables
         shell: bash
         run: |
           set -euo pipefail
-          grep -rlF '${DOMAIN}' k8s/apps/*/manifests/*.yaml |
+          grep -rlF -e '${DOMAIN}' -e '${EMAIL}' k8s/apps/*/manifests/*.yaml |
             while read -r manifest; do
               dirname "$(dirname "$manifest")"
             done |
             sort -u |
             while read -r app_dir; do
               application="$app_dir/application.yaml"
+              flux="k8s/flux/apps/$(basename "$app_dir").yaml"
+              if [[ -f "$flux" ]]; then
+                if ! grep -qF "name: homelab-config" "$flux"; then
+                  echo "::error file=$flux::Manifests use ${DOMAIN}, but this Kustomization does not substitute from homelab-config."
+                  exit 1
+                fi
+                continue
+              fi
               if ! grep -A3 -F "path: $app_dir/manifests" "$application" |
                 grep -qF "name: envsubst"; then
                 echo "::error file=$application::Manifests use ${DOMAIN}, but this Application does not select the envsubst plugin."

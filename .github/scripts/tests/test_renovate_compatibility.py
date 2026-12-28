@@ -17,6 +17,33 @@ sys.modules[SPEC.name] = compatibility
 SPEC.loader.exec_module(compatibility)
 
 
+HELM_RELEASE = """
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  namespace: apps
+  name: charts
+spec:
+  url: https://example.invalid/charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: example
+  namespace: apps
+spec:
+  chart:
+    spec:
+      chart: example-chart
+      version: 1.2.3
+      sourceRef:
+        kind: HelmRepository
+        name: charts
+  values:
+    domain: ${DOMAIN}
+"""
+
+
 class CompatibilityTest(unittest.TestCase):
     def test_parses_single_and_multi_source_applications(self) -> None:
         """Parse Helm sources from single- and multi-source Applications."""
@@ -56,6 +83,39 @@ class CompatibilityTest(unittest.TestCase):
         self.assertEqual(single_sources[0].namespace, "kube-system")
         self.assertEqual(len(multi_sources), 1)
         self.assertEqual(multi_sources[0].values, "domain: ${DOMAIN}")
+
+    def test_parses_flux_helm_release(self) -> None:
+        """Resolve a HelmRelease through the HelmRepository in the same file."""
+        sources = compatibility.helm_sources_from_text(HELM_RELEASE)
+        self.assertEqual(len(sources), 1)
+        self.assertEqual(sources[0].application, "example")
+        self.assertEqual(sources[0].namespace, "apps")
+        self.assertEqual(sources[0].repository, "https://example.invalid/charts")
+        self.assertEqual(sources[0].chart, "example-chart")
+        self.assertEqual(sources[0].version, "1.2.3")
+        self.assertEqual(sources[0].values, "domain: ${DOMAIN}\n")
+
+    def test_rejects_helm_release_it_cannot_render(self) -> None:
+        """Fail loudly instead of skipping a chart that cannot be rendered."""
+        cases = {
+            "not in the same file": ("  name: charts\nspec", "  name: other\nspec"),
+            "missing: version": ("      version: 1.2.3\n", ""),
+            "valuesFrom": ("  values:\n", "  valuesFrom: [{kind: Secret}]\n  values:\n"),
+        }
+        for message, (old, new) in cases.items():
+            with self.subTest(message), self.assertRaisesRegex(ValueError, message):
+                changed = HELM_RELEASE.replace(old, new)
+                self.assertNotEqual(changed, HELM_RELEASE)
+                compatibility.helm_sources_from_text(changed)
+
+    def test_recognizes_helm_source_paths(self) -> None:
+        """Accept both declaration files below k8s/apps and nothing else."""
+        accepted = ("k8s/apps/a/application.yaml", "k8s/apps/a/manifests/helmrelease.yaml")
+        rejected = ("k8s/apps/a/manifests/vpa.yaml", "k8s/flux/helmrelease.yaml")
+        for path in accepted:
+            self.assertTrue(compatibility.is_helm_source_path(Path(path)), path)
+        for path in rejected:
+            self.assertFalse(compatibility.is_helm_source_path(Path(path)), path)
 
     def test_substitutes_known_placeholders_and_preserves_runtime_variables(self) -> None:
         """Replace known placeholders while preserving runtime variables."""
