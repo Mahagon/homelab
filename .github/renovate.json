@@ -87,6 +87,13 @@
       "allowedVersions": "/^8\\.6\\.\\d+-alpine$/"
     },
     {
+      "description": "A Flux update needs k8s/flux/scripts/render_components.py run by hand, so it never merges on its own",
+      "matchPackageNames": [
+        "fluxcd/flux2"
+      ],
+      "automerge": false
+    },
+    {
       "description": "GitHub Actions run with deploy credentials, so every update waits six hours; advisories still bypass this through vulnerabilityAlerts",
       "matchManagers": [
         "github-actions"
@@ -96,6 +103,15 @@
     }
   ],
   "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/k8s/flux/scripts/render_components\\.py$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+FLUX_VERSION = \\\"(?<currentValue>[^\\\"]+)\\\""
+      ]
+    },
     {
       "customType": "regex",
       "managerFilePatterns": [
