@@ -1,0 +1,41 @@
+# The chart installs the CRDs that the config manifests need, so it goes first.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cert-manager
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./k8s/apps/cert-manager/release
+  prune: false
+  wait: true
+  targetNamespace: cert-manager
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cert-manager-config
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./k8s/apps/cert-manager/manifests
+  prune: false
+  wait: true
+  targetNamespace: cert-manager
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+  dependsOn:
+    - name: cert-manager
+    - name: vpa
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: homelab-config
