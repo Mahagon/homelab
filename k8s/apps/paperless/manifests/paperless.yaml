@@ -5,6 +5,7 @@ metadata:
   namespace: paperless
   annotations:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   accessModes: [ReadWriteOnce]
   storageClassName: local-path-ssd
@@ -19,6 +20,7 @@ metadata:
   namespace: paperless
   annotations:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   accessModes: [ReadWriteOnce]
   storageClassName: local-path-hdd
