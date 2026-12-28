@@ -109,7 +109,7 @@ storage:
       contents:
         inline: |
           # K3s server configuration
-          # Admin kubeconfig is root-only; copy it with sudo (see README).
+          # Admin kubeconfig is root-only; copy it with sudo (see docs/installation.md).
           write-kubeconfig-mode: "0600"
           tls-san:
             - "homelab"
