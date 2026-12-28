@@ -47,7 +47,7 @@ spec:
         enabled: false
       image:
         repository: registry.k8s.io/autoscaling/vpa-admission-controller
-        tag: 1.8.0@sha256:3d94f53e4c5a6891b8b32af545dda975e45842486432b69475afaf8df278d23d
+        tag: 1.8.1@sha256:13304735dbffe3bdf4bc3865f093690a32d0048f61b5e4be7f634ed51cb9ff2b
       certGen:
         image:
           repository: registry.k8s.io/ingress-nginx/kube-webhook-certgen
