@@ -20,7 +20,7 @@ spec:
               memory: 32Mi
             limits:
               memory: 64Mi
-    - repoURL: git@github.com:Mahagon/homelab.git
+    - repoURL: https://github.com/Mahagon/homelab.git
       targetRevision: main
       path: k8s/apps/node-exporter/manifests
   destination:

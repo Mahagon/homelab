@@ -75,7 +75,7 @@ spec:
                 memory: 48Mi
             extraArgs:
               - --in-place-skip-disruption-budget=true
-    - repoURL: git@github.com:Mahagon/homelab.git
+    - repoURL: https://github.com/Mahagon/homelab.git
       targetRevision: main
       path: k8s/apps/vpa/manifests
   destination:

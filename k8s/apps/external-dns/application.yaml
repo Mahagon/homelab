@@ -38,7 +38,7 @@ spec:
             - traefik-proxy
           txtPrefix: "homelab-%{record_type}."
           txtOwnerId: homelab
-    - repoURL: git@github.com:Mahagon/homelab.git
+    - repoURL: https://github.com/Mahagon/homelab.git
       targetRevision: main
       path: k8s/apps/external-dns/manifests
   destination:

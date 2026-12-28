@@ -18,7 +18,7 @@ The Alexa integration also needs AWS and Amazon Developer accounts and a
 separate Cloudflare token. See [home-assistant-alexa.md](home-assistant-alexa.md).
 
 > [!NOTE]
-> In a fork, replace `git@github.com:Mahagon/homelab.git` in
+> In a fork, replace `https://github.com/Mahagon/homelab.git` in
 > `k8s/apps/app-of-apps.yaml` and every `application.yaml`. Otherwise Argo CD
 > keeps deploying from this repository.
 
