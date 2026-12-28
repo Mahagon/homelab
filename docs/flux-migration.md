@@ -1,8 +1,9 @@
 # Moving from Argo CD to Flux
 
-Both tools run in the cluster during the move. Argo CD still deploys every app;
-Flux manages only its own controllers in `k8s/flux/flux-system/`. An app must
-never be managed by both.
+Both tools run in the cluster during the move. Flux manages its own controllers
+in `k8s/flux/flux-system/` and every app that has a file in `k8s/flux/apps/`.
+Argo CD manages every app that still has an `application.yaml`. An app must never
+have both.
 
 ## Install Flux
 
@@ -19,6 +20,23 @@ kubectl -n flux-system get gitrepositories,kustomizations
 ```
 
 After that, Flux updates itself from `main`.
+
+Flux fills in `${DOMAIN}` and `${EMAIL}` from the Secret `homelab-config` in
+`flux-system`. Its keys are the variable names, `DOMAIN` and `EMAIL`; the Argo CD
+copy uses lowercase keys.
+
+## Move an app
+
+In one pull request, delete the app's `application.yaml` and add
+`k8s/flux/apps/<name>.yaml`. Argo CD then deletes the Application object but
+leaves the workloads running, because the Application has no finalizer. Check
+that first, and don't add one.
+
+Only add `postBuild.substituteFrom` to apps that use the placeholders. Flux
+replaces every `${...}` it finds, including ones meant for scripts.
+
+To move an app back, set `suspend: true` on its Flux Kustomization, then revert
+the pull request.
 
 ## Update Flux
 
