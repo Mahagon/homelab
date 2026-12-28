@@ -66,6 +66,12 @@ namespaces.
   provisioner and helper require API or host-volume access.
 - Grafana Alloy requires host log mounts. Helm controllers that call the
   Kubernetes API retain their chart-managed service-account tokens and RBAC.
+- The Flux kustomize-controller and helm-controller are bound to `cluster-admin`,
+  because they deploy every resource type in this repository. Anyone who can
+  merge to `main` therefore controls the cluster. As a compensating control, a
+  repository ruleset without bypass requires pull requests, passing checks, and
+  signed commits; it does not require a review. Flux has no web interface and
+  reads the public repository without credentials.
 - Cluster-wide secrets encryption, audit logging, EventRateLimit, and a complete
   CIS node self-assessment are not changed by this project.
 
@@ -117,7 +123,8 @@ CI produces reproducible evidence through:
   embedded storage helper Pods, with time-bounded per-container exceptions. It
   evaluates the effective container settings (container overrides pod) and
   flags host namespaces, `hostPath` volumes, and capabilities added beyond
-  `NET_BIND_SERVICE`.
+  `NET_BIND_SERVICE`. It also rejects PVCs, PersistentVolumes, Secrets, and
+  Namespaces that Flux pruning could delete.
 - Trivy IaC, deployed-image, and repository-wide secret scans. The deployed
   inventory includes explicit raw-manifest images and images discovered by
   rendering every Flux HelmRelease.

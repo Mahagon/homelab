@@ -110,6 +110,16 @@ kubernetes-secret-generator creates the internal passwords,
 kubernetes-replicator copies the PostgreSQL and Redis passwords to the apps
 that need them, and external-dns creates the DNS records.
 
+Two apps wait for Secrets that the bootstrap script does not create:
+
+- `cloudflared` needs the tunnel token. See
+  [step 6 of the Alexa guide](home-assistant-alexa.md#6-enable-k3s-network-policy-and-deploy-the-connectors).
+- `ip-bans` needs its API tokens and list IDs. See the
+  [ip-bans README](../k8s/apps/ip-bans/README.md). Its jobs fail until then.
+
+[flux.md](flux.md) covers everyday use, including how to find out why an app is
+not ready.
+
 ## 4. Save the restic password
 
 > [!IMPORTANT]
