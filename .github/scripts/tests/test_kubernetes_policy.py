@@ -7,7 +7,12 @@ import unittest
 SCRIPTS = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
-from kubernetes_policy import Finding, findings, validate  # noqa: E402
+from kubernetes_policy import (  # noqa: E402
+    Finding,
+    findings,
+    unprotected_from_pruning,
+    validate,
+)
 
 
 GOOD = """
@@ -63,6 +68,29 @@ class KubernetesPolicyTests(unittest.TestCase):
                 },
                 controls,
             )
+
+    def test_stateful_resources_need_prune_protection(self):
+        """Reject volumes, credentials and namespaces that Flux could prune."""
+        template = "kind: {kind}\nmetadata:\n  name: demo\n{annotations}"
+        protected = "  annotations:\n    kustomize.toolkit.fluxcd.io/prune: disabled\n"
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = pathlib.Path(directory) / "manifest.yaml"
+            for kind, annotations, expected in (
+                ("PersistentVolumeClaim", "", 1),
+                ("Secret", "", 1),
+                ("Namespace", "", 1),
+                ("Secret", protected.replace("disabled", "enabled"), 1),
+                ("PersistentVolumeClaim", protected, 0),
+                ("ConfigMap", "", 0),
+            ):
+                with self.subTest(kind=kind, annotations=annotations):
+                    manifest.write_text(
+                        template.format(kind=kind, annotations=annotations),
+                        encoding="utf-8",
+                    )
+                    self.assertEqual(
+                        expected, len(unprotected_from_pruning([manifest]))
+                    )
 
     def controls_for(self, manifest_text: str) -> set[str]:
         """Return the finding controls for a single manifest."""
