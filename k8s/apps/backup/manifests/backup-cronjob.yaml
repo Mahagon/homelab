@@ -10,6 +10,7 @@ metadata:
     helm.sh/resource-policy: keep
     # Never prune or cascade-delete: a regenerated value breaks existing data.
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    kustomize.toolkit.fluxcd.io/prune: disabled
 type: Opaque
 ---
 # Daily: SSD PVCs + PostgreSQL dump
