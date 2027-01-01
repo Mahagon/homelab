@@ -15,7 +15,7 @@ env:
   # renovate: datasource=github-releases depName=helm/helm
   HELM_VERSION: "v4.3.3"
   # renovate: datasource=docker depName=ghcr.io/renovatebot/renovate
-  RENOVATE_IMAGE: "ghcr.io/renovatebot/renovate:45.60.5@sha256:4e8dd3eb428d263a86c5a091135463b23e78ceb05fa91ad8f965bed57daa016f"
+  RENOVATE_IMAGE: "ghcr.io/renovatebot/renovate:45.60.8@sha256:1b74caa14e7629fc76dc2ee39968b8e7d6a1035498c164a6229b260a0b94e01e"
   # renovate: datasource=pypi depName=PyYAML
   PYYAML_VERSION: "6.0.5"
 
