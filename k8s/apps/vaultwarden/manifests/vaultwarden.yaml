@@ -66,10 +66,10 @@ spec:
             # Unprivileged port so the non-root user can bind it
             - name: ROCKET_PORT
               value: "8080"
-            # Public traffic arrives through cloudflared; LAN traffic via Traefik
-            # lacks this header and falls back to the peer address.
+            # Traefik is the only client (see networkpolicy.yaml) and overwrites
+            # this header, so LAN clients can't forge their address.
             - name: IP_HEADER
-              value: "CF-Connecting-IP"
+              value: "X-Real-IP"
             - name: SIGNUPS_ALLOWED
               value: "false"
             - name: ADMIN_TOKEN
