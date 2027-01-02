@@ -1,0 +1,58 @@
+{
+  "manifest": {
+    "manifestVersion": "1.0",
+    "publishingInformation": {
+      "isAvailableWorldwide": false,
+      "distributionCountries": [
+        "DE"
+      ],
+      "category": "ORGANIZERS_AND_ASSISTANTS",
+      "testingInstructions": "Private notification-only skill for the account owner.",
+      "locales": {
+        "de-DE": {
+          "name": "Müllabfuhr",
+          "summary": "Private Erinnerung an die Müllabfuhr.",
+          "description": "Dieser private Skill meldet am Vorabend die Müllabfuhr als Benachrichtigung.",
+          "examplePhrases": [
+            "Alexa, öffne meine Müllabfuhr"
+          ],
+          "keywords": [
+            "Müllabfuhr"
+          ]
+        }
+      }
+    },
+    "apis": {
+      "custom": {
+        "endpoint": {
+          "sslCertificateType": "Trusted",
+          "uri": "https://example.com/alexa-notifications"
+        },
+        "interfaces": []
+      }
+    },
+    "permissions": [
+      {
+        "name": "alexa::devices:all:notifications:write"
+      }
+    ],
+    "events": {
+      "publications": [
+        {
+          "eventName": "AMAZON.TrashCollectionAlert.Activated"
+        }
+      ],
+      "endpoint": {
+        "sslCertificateType": "Trusted",
+        "uri": "https://example.com/alexa-notifications"
+      }
+    },
+    "privacyAndCompliance": {
+      "allowsPurchases": false,
+      "usesPersonalInfo": false,
+      "isChildDirected": false,
+      "isExportCompliant": true,
+      "containsAds": false
+    }
+  }
+}
