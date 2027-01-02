@@ -368,10 +368,11 @@ metadata:
 data:
   muellabfuhr.yaml: |
     # Meldet am Vorabend um 18 Uhr die Abfuhr von morgen als Alexa-
-    # Benachrichtigung (gelber Ring, bleibt bis zum Abhören). Den Text bildet
-    # Amazon aus dem Schema AMAZON.TrashCollectionAlert.Activated, frei
-    # wählbar ist er nicht. Die Termine liefert die Integration
-    # waste_collection_schedule (in der UI eingerichtet).
+    # Benachrichtigung (gelber Ring, bleibt bis zum Abhören). Amazon gibt den
+    # Satz vor ("Nachricht von ..."), frei wählbar ist nur der Absender, der
+    # deshalb die Tonnen nennt. Das Schema TrashCollectionAlert passt nicht:
+    # Es kennt keinen Restmüll und sagt "Deponie". Die Termine liefert die
+    # Integration waste_collection_schedule (in der UI eingerichtet).
     rest_command:
       alexa_notify_token:
         url: https://api.amazon.com/auth/o2/token
@@ -381,7 +382,7 @@ data:
         password: !env_var ALEXA_NOTIFY_CLIENT_SECRET unset
         content_type: application/x-www-form-urlencoded
         payload: grant_type=client_credentials&scope=alexa::proactive_events
-      alexa_notify_trash:
+      alexa_notify_event:
         # The development endpoint reaches the skill owner's Echos only.
         url: https://api.eu.amazonalexa.com/v1/proactiveEvents/stages/development
         method: post
@@ -417,23 +418,24 @@ data:
           - if: "{{ arten | count > 0 }}"
             then:
               - variables:
+                  wann: >-
+                    {{ 'morgen' if tag == (now() + timedelta(days=1)).date() | string
+                       else 'am ' ~ ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
+                       [(tag | as_datetime).weekday()] }}
                   event:
                     timestamp: "{{ utcnow().strftime('%Y-%m-%dT%H:%M:%SZ') }}"
                     expiryTime: "{{ (utcnow() + timedelta(hours=12)).strftime('%Y-%m-%dT%H:%M:%SZ') }}"
                     referenceId: "muellabfuhr-{{ tag }}-{{ utcnow().strftime('%H%M%S') }}"
                     event:
-                      name: AMAZON.TrashCollectionAlert.Activated
+                      name: AMAZON.MessageAlert.Activated
                       payload:
-                        alert:
-                          garbageTypes: >-
-                            {{ arten | map('regex_replace', '^Restmüll$', 'LANDFILL')
-                               | map('regex_replace', '^Biomüll$', 'COMPOSTABLE')
-                               | map('regex_replace', '^Altpapier$', 'WASTE_PAPER')
-                               | map('regex_replace', '^Wertstoffe$', 'RECYCLABLE_PLASTICS')
-                               | list }}
-                          collectionDayOfWeek: >-
-                            {{ ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
-                               [(tag | as_datetime).weekday()] }}
+                        state:
+                          status: UNREAD
+                          freshness: NEW
+                        messageGroup:
+                          creator:
+                            name: "Müllabfuhr: {{ wann }} {{ arten | join(' und ') }}"
+                          count: 1
                     relevantAudience:
                       type: Multicast
                       payload: {}
@@ -442,7 +444,7 @@ data:
                 continue_on_error: true
               - if: "{{ anmeldung.status | default(0) == 200 }}"
                 then:
-                  - action: rest_command.alexa_notify_trash
+                  - action: rest_command.alexa_notify_event
                     data:
                       token: "{{ anmeldung.content.access_token }}"
                       event: "{{ event }}"
