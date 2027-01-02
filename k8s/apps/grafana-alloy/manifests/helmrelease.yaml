@@ -61,5 +61,20 @@ spec:
         prometheus.io/port: "12345"
     serviceAccount:
       create: true
+    # Replaces the chart defaults, which include every Secret in the cluster.
+    # Only what alloy-config uses; its own Secret is granted in rbac.yaml.
+    rbac:
+      rules:
+        - apiGroups: [""]
+          resources: ["pods", "pods/log", "namespaces", "events"]
+          verbs: ["get", "list", "watch"]
+      clusterRules:
+        - apiGroups: [""]
+          resources: ["nodes"]
+          verbs: ["get", "list", "watch"]
+        # Not nodes/proxy: that also allows running commands in any pod.
+        - apiGroups: [""]
+          resources: ["nodes/metrics"]
+          verbs: ["get"]
     crds:
       create: false

@@ -72,24 +72,10 @@ data:
     }
 
     // --- Kubelet metrics ---
-    discovery.relabel "kubelet" {
-      targets = discovery.kubernetes.nodes.targets
-
-      rule {
-        action        = "replace"
-        target_label  = "__address__"
-        replacement   = "kubernetes.default.svc:443"
-      }
-      rule {
-        source_labels = ["__meta_kubernetes_node_name"]
-        regex         = "(.+)"
-        target_label  = "__metrics_path__"
-        replacement   = "/api/v1/nodes/${1}/proxy/metrics"
-      }
-    }
-
+    // Scraped from the kubelet itself (the discovered node address), because
+    // the API server proxy would need the far broader nodes/proxy permission.
     prometheus.scrape "kubelet" {
-      targets         = discovery.relabel.kubelet.output
+      targets         = discovery.kubernetes.nodes.targets
       job_name        = "integrations/kubernetes/kubelet"
       scheme          = "https"
       scrape_interval = "60s"
@@ -114,24 +100,9 @@ data:
     }
 
     // --- cAdvisor metrics ---
-    discovery.relabel "cadvisor" {
-      targets = discovery.kubernetes.nodes.targets
-
-      rule {
-        action        = "replace"
-        target_label  = "__address__"
-        replacement   = "kubernetes.default.svc:443"
-      }
-      rule {
-        source_labels = ["__meta_kubernetes_node_name"]
-        regex         = "(.+)"
-        target_label  = "__metrics_path__"
-        replacement   = "/api/v1/nodes/${1}/proxy/metrics/cadvisor"
-      }
-    }
-
     prometheus.scrape "cadvisor" {
-      targets         = discovery.relabel.cadvisor.output
+      targets         = discovery.kubernetes.nodes.targets
+      metrics_path    = "/metrics/cadvisor"
       job_name        = "integrations/kubernetes/cadvisor"
       scheme          = "https"
       scrape_interval = "60s"
