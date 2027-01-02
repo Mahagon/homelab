@@ -798,6 +798,64 @@ data:
           - type: grid
             cards:
               - type: heading
+                heading: Müllabfuhr
+                icon: mdi:trash-can-outline
+              # The cards ship with the waste_collection_schedule integration.
+              - type: custom:waste-collection-next-card
+                title: Nächste Abholung
+                entities:
+                  - calendar.mullabfuhr
+                days: 60
+                types:
+                  - type: Restmüll
+                    icon: mdi:trash-can
+                    color: "#757575"
+                  - type: Biomüll
+                    name: Bio
+                    icon: mdi:trash-can
+                    color: "#8d5a3a"
+                  - type: Altpapier
+                    name: Papier
+                    icon: mdi:trash-can
+                    color: "#1e88e5"
+                  - type: Wertstoffe
+                    name: Wertstoff
+                    icon: mdi:trash-can
+                    color: "#f4b400"
+                grid_options:
+                  columns: full
+              - type: custom:waste-collection-bins-card
+                title: Tonnen
+                entities:
+                  - calendar.mullabfuhr
+                days: 90
+                types:
+                  - type: Restmüll
+                    icon: mdi:trash-can
+                    color: "#757575"
+                  - type: Biomüll
+                    name: Bio
+                    icon: mdi:trash-can
+                    color: "#8d5a3a"
+                  - type: Altpapier
+                    name: Papier
+                    icon: mdi:trash-can
+                    color: "#1e88e5"
+                  - type: Wertstoffe
+                    name: Wertstoff
+                    icon: mdi:trash-can
+                    color: "#f4b400"
+                grid_options:
+                  columns: full
+              - type: calendar
+                initial_view: dayGridMonth
+                entities:
+                  - calendar.mullabfuhr
+                grid_options:
+                  columns: full
+          - type: grid
+            cards:
+              - type: heading
                 heading: Termine
                 icon: mdi:calendar-month
               - type: calendar
