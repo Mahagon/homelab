@@ -64,7 +64,8 @@ namespaces.
 - Backup jobs retain `DAC_READ_SEARCH` for read-only traversal of service-owned
   volumes and require writable Restic/PostgreSQL client state. The local-path
   provisioner and helper require API or host-volume access.
-- Grafana Alloy requires host log mounts. Helm controllers that call the
+- Grafana Alloy requires host log mounts. Its RBAC covers pods, logs, events,
+  and node metrics, plus its own credentials Secret. Helm controllers that call the
   Kubernetes API retain their chart-managed service-account tokens and RBAC.
 - The Flux kustomize-controller and helm-controller are bound to `cluster-admin`,
   because they deploy every resource type in this repository. Anyone who can

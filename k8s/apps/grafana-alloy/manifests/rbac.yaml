@@ -1,0 +1,26 @@
+# Alloy reads only its own credentials Secret. The cluster-wide rules are in
+# helmrelease.yaml and leave Secrets out.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: alloy-credentials
+  namespace: grafana-alloy
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["grafana-cloud-credentials"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: alloy-credentials
+  namespace: grafana-alloy
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: alloy-credentials
+subjects:
+  - kind: ServiceAccount
+    name: grafana-alloy
+    namespace: grafana-alloy
