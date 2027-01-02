@@ -64,6 +64,30 @@ Alexa sends "Stufe 2" as 2 %, so 1-3 % select that Stufe directly. Examples:
 "Alexa, schalte die Lüftung aus", "Alexa, stelle die Lüftung auf Stufe 3",
 "Alexa, stelle die Lüftung auf 100 Prozent", "Alexa, erhöhe die Lüftung".
 
+## Waste collection (Müllabfuhr)
+
+`calendar.mullabfuhr` comes from
+[Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule)
+(Marketplace, source *Abfallwirtschaftsbetrieb Emsland*), which fetches the
+dates from the AWB portal. The address is set in the UI and not stored in this
+repo. The dashboard uses the cards that ship with the integration.
+
+The `muellabfuhr.yaml` package (ConfigMap `home-assistant-muellabfuhr-config`)
+checks the calendar every day at 18:00 local time. If there is a pickup the
+next day, `script.muellabfuhr_alexa_melden` sends it to Alexa as a notification
+through the Proactive Events API. Amazon builds the sentence from the waste
+type and weekday; it can't be customised. If Amazon does not accept the event,
+the reminder goes to the phone instead.
+
+The notification needs its own private skill, because Amazon allows proactive
+events only in custom skills. Set it up once with
+[`provision-notification-skill.sh`](../../../infrastructure/opentofu/home-assistant-alexa/ask/provision-notification-skill.sh)
+after `ask configure`, then allow notifications for the skill in the Alexa app.
+The script writes the credentials to the `alexa-notify` Secret. The skill only
+sends notifications and has no voice backend, so opening it by voice fails.
+
+To test, run `script.muellabfuhr_alexa_melden` with `datum` set to a pickup day.
+
 ## Shelly VLAN 20 migration
 
 [`scripts/migrate_shelly_wifi.py`](scripts/migrate_shelly_wifi.py) discovers

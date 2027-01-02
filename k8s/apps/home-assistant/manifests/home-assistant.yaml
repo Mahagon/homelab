@@ -361,6 +361,115 @@ data:
               entity_id: light.licht_4
 ---
 apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: home-assistant-muellabfuhr-config
+  namespace: home-assistant
+data:
+  muellabfuhr.yaml: |
+    # Meldet am Vorabend um 18 Uhr die Abfuhr von morgen als Alexa-
+    # Benachrichtigung (gelber Ring, bleibt bis zum Abhören). Den Text bildet
+    # Amazon aus dem Schema AMAZON.TrashCollectionAlert.Activated, frei
+    # wählbar ist er nicht. Die Termine liefert die Integration
+    # waste_collection_schedule (in der UI eingerichtet).
+    rest_command:
+      alexa_notify_token:
+        url: https://api.amazon.com/auth/o2/token
+        method: post
+        # Basic auth keeps the client secret out of automation traces.
+        username: !env_var ALEXA_NOTIFY_CLIENT_ID unset
+        password: !env_var ALEXA_NOTIFY_CLIENT_SECRET unset
+        content_type: application/x-www-form-urlencoded
+        payload: grant_type=client_credentials&scope=alexa::proactive_events
+      alexa_notify_trash:
+        # The development endpoint reaches the skill owner's Echos only.
+        url: https://api.eu.amazonalexa.com/v1/proactiveEvents/stages/development
+        method: post
+        content_type: application/json
+        headers:
+          Authorization: "Bearer {{ token }}"
+        payload: "{{ event | to_json }}"
+
+    script:
+      muellabfuhr_alexa_melden:
+        alias: Müllabfuhr an Alexa melden
+        mode: single
+        fields:
+          datum:
+            description: Abfuhrtag (JJJJ-MM-TT), Standard ist morgen
+            example: "2027-01-06"
+        sequence:
+          - variables:
+              tag: "{{ datum | default((now() + timedelta(days=1)).date() | string, true) | string }}"
+              # Declared here so the nested blocks below update them.
+              anmeldung: {}
+              antwort: {}
+          - action: calendar.get_events
+            target:
+              entity_id: calendar.mullabfuhr
+            data:
+              start_date_time: "{{ tag }} 00:00:00"
+              duration:
+                hours: 24
+            response_variable: termine
+          - variables:
+              arten: "{{ termine['calendar.mullabfuhr'].events | map(attribute='summary') | unique | list }}"
+          - if: "{{ arten | count > 0 }}"
+            then:
+              - variables:
+                  event:
+                    timestamp: "{{ utcnow().strftime('%Y-%m-%dT%H:%M:%SZ') }}"
+                    expiryTime: "{{ (utcnow() + timedelta(hours=12)).strftime('%Y-%m-%dT%H:%M:%SZ') }}"
+                    referenceId: "muellabfuhr-{{ tag }}-{{ utcnow().strftime('%H%M%S') }}"
+                    event:
+                      name: AMAZON.TrashCollectionAlert.Activated
+                      payload:
+                        alert:
+                          garbageTypes: >-
+                            {{ arten | map('regex_replace', '^Restmüll$', 'LANDFILL')
+                               | map('regex_replace', '^Biomüll$', 'COMPOSTABLE')
+                               | map('regex_replace', '^Altpapier$', 'WASTE_PAPER')
+                               | map('regex_replace', '^Wertstoffe$', 'RECYCLABLE_PLASTICS')
+                               | list }}
+                          collectionDayOfWeek: >-
+                            {{ ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
+                               [(tag | as_datetime).weekday()] }}
+                    relevantAudience:
+                      type: Multicast
+                      payload: {}
+              - action: rest_command.alexa_notify_token
+                response_variable: anmeldung
+                continue_on_error: true
+              - if: "{{ anmeldung.status | default(0) == 200 }}"
+                then:
+                  - action: rest_command.alexa_notify_trash
+                    data:
+                      token: "{{ anmeldung.content.access_token }}"
+                      event: "{{ event }}"
+                    response_variable: antwort
+                    continue_on_error: true
+              # Without Alexa the reminder still reaches the phone.
+              - if: "{{ antwort.status | default(0) != 202 }}"
+                then:
+                  - action: notify.mobile_app_pixel_9a
+                    data:
+                      title: Müllabfuhr
+                      message: >-
+                        {{ arten | join(' und ') }} am {{ (tag | as_datetime).strftime('%d.%m.') }}
+                        (Alexa-Meldung fehlgeschlagen: {{ antwort.status | default(anmeldung.status)
+                        | default('keine Verbindung') }})
+
+    automation:
+      - id: muellabfuhr_alexa_vorabend
+        alias: Müllabfuhr am Vorabend melden
+        mode: single
+        triggers:
+          - trigger: time
+            at: "18:00:00"
+        actions:
+          - action: script.muellabfuhr_alexa_melden
+---
+apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: home-assistant-config
@@ -447,6 +556,19 @@ spec:
                   key: password
             - name: RECORDER_DB_URL
               value: "postgresql://homelab:$(PG_PASSWORD)@postgresql.postgresql.svc.cluster.local:5432/homeassistant"
+            # Optional: created by ask/provision-notification-skill.sh.
+            - name: ALEXA_NOTIFY_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: alexa-notify
+                  key: client-id
+                  optional: true
+            - name: ALEXA_NOTIFY_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: alexa-notify
+                  key: client-secret
+                  optional: true
           volumeMounts:
             - name: config
               mountPath: /config
@@ -465,6 +587,10 @@ spec:
             - name: office-light-config
               mountPath: /config/integrations/office_light.yaml
               subPath: office_light.yaml
+              readOnly: true
+            - name: muellabfuhr-config
+              mountPath: /config/integrations/muellabfuhr.yaml
+              subPath: muellabfuhr.yaml
               readOnly: true
             - name: dashboards
               mountPath: /config/dashboards
@@ -501,6 +627,9 @@ spec:
         - name: office-light-config
           configMap:
             name: home-assistant-office-light-config
+        - name: muellabfuhr-config
+          configMap:
+            name: home-assistant-muellabfuhr-config
         - name: dashboards
           configMap:
             name: home-assistant-dashboards
