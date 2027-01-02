@@ -11,7 +11,13 @@
 | `/var/mnt/backup` | USB | - | restic repository |
 
 The server boots without the USB drive, but backup jobs fail until it is
-mounted.
+mounted. It is found by its ext4 label `Backup` and mounts when you plug it in.
+To prepare a new drive, create one partition and format it. This erases the
+partition, so check the device name with `lsblk` first:
+
+```bash
+sudo mkfs.ext4 -L Backup /dev/sdX1
+```
 
 ## Schedule and retention
 
