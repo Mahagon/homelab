@@ -847,26 +847,6 @@ data:
                     color: "#f4b400"
                 grid_options:
                   columns: full
-          - type: grid
-            cards:
-              - type: heading
-                heading: Termine
-                icon: mdi:calendar-month
-              - type: calendar
-                initial_view: listWeek
-                entities:
-                  - calendar.mullabfuhr
-                  - calendar.deutschland_ni
-                grid_options:
-                  columns: full
-              - type: heading
-                heading: Einkaufsliste
-                icon: mdi:cart-outline
-              - type: todo-list
-                entity: todo.einkaufsliste
-                hide_completed: true
-                grid_options:
-                  columns: full
       - title: Räume
         path: raeume
         icon: mdi:floor-plan
