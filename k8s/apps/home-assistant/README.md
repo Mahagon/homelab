@@ -75,9 +75,11 @@ repo. The dashboard uses the cards that ship with the integration.
 The `muellabfuhr.yaml` package (ConfigMap `home-assistant-muellabfuhr-config`)
 checks the calendar every day at 18:00 local time. If there is a pickup the
 next day, `script.muellabfuhr_alexa_melden` sends it to Alexa as a notification
-through the Proactive Events API. Amazon builds the sentence from the waste
-type and weekday; it can't be customised. If Amazon does not accept the event,
-the reminder goes to the phone instead.
+through the Proactive Events API. It uses the message alert schema, where only
+the sender name is free text, so the sender names the bins ("Müllabfuhr: morgen
+Restmüll"). Amazon's own trash collection schema has no type for Restmüll and
+reads it as "Deponie". If Amazon does not accept the event, the reminder goes to
+the phone instead.
 
 The notification needs its own private skill, because Amazon allows proactive
 events only in custom skills. Set it up once with

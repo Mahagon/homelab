@@ -40,6 +40,9 @@
       "publications": [
         {
           "eventName": "AMAZON.TrashCollectionAlert.Activated"
+        },
+        {
+          "eventName": "AMAZON.MessageAlert.Activated"
         }
       ],
       "endpoint": {
