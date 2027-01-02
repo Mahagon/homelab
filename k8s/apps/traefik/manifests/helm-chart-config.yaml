@@ -35,13 +35,18 @@ spec:
       web:
         port: 8000
         exposedPort: 80
-        redirectTo:
-          port: websecure
+        http:
+          redirections:
+            entryPoint:
+              to: websecure
+              scheme: https
+              permanent: true
       websecure:
         port: 8443
         exposedPort: 443
-        tls:
-          enabled: true
+        http:
+          tls:
+            enabled: true
     service:
       annotations:
         external-dns.kubernetes.io/hostname: traefik.${DOMAIN}
@@ -49,4 +54,3 @@ spec:
       kubernetesIngress:
         publishedService:
           enabled: true
-        allowCrossNamespaceSecrets: true
