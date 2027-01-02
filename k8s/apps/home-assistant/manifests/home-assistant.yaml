@@ -233,6 +233,7 @@ data:
             - cover.shutter_bathroom
             - cover.shutters
             - script.shutter_tv_state
+            - script.abfallkalender_ansagen
             - fan.luftung
         entity_config:
           switch.computer:
@@ -289,6 +290,9 @@ data:
           # Scripts are Alexa scenes: "Alexa, aktiviere Fernsehen".
           script.shutter_tv_state:
             name: Fernsehen
+            display_categories: ACTIVITY_TRIGGER
+          script.abfallkalender_ansagen:
+            name: Abfallkalender
             display_categories: ACTIVITY_TRIGGER
           fan.luftung:
             name: Lüftung
@@ -460,6 +464,58 @@ data:
                         {{ arten | join(' und ') }} am {{ (tag | as_datetime).strftime('%d.%m.') }}
                         (Alexa-Meldung fehlgeschlagen: {{ antwort.status | default(anmeldung.status)
                         | default('keine Verbindung') }})
+
+      # Started by an Alexa routine ("Alexa, Abfallkalender"). Answers on the
+      # Echo that heard the latest voice command.
+      abfallkalender_ansagen:
+        alias: Abfallkalender ansagen
+        mode: single
+        variables:
+          echos:
+            event.wohnzimmer_wohnzimmer_echo_sprachereignis: notify.daniels_echo_sprechen
+            event.buro_privat_buro_privat_echo_dot_sprachereignis: notify.daniels_echo_dot_sprechen
+            event.badezimmer_badezimmer_echo_dot_sprachereignis: notify.daniels_2_echo_dot_sprechen
+        sequence:
+          - action: calendar.get_events
+            target:
+              entity_id: calendar.mullabfuhr
+            data:
+              start_date_time: "{{ now().date() }} 00:00:00"
+              # Today and the next 7 days.
+              duration:
+                days: 8
+            response_variable: termine
+          # The voice event can arrive after Alexa has started the script.
+          - wait_template: >-
+              {{ echos | map('states') | map('as_datetime', none) | select
+                 | select('gt', now() - timedelta(seconds=15)) | list | count > 0 }}
+            timeout: 3
+          - action: notify.send_message
+            target:
+              entity_id: >-
+                {%- set ns = namespace(ziel='notify.daniels_echo_sprechen', zeit=none) -%}
+                {%- for ereignis, ziel in echos.items() -%}
+                  {%- set zeit = states(ereignis) | as_datetime(none) -%}
+                  {%- if zeit and (ns.zeit is none or zeit > ns.zeit) -%}
+                    {%- set ns.ziel = ziel -%}
+                    {%- set ns.zeit = zeit -%}
+                  {%- endif -%}
+                {%- endfor -%}
+                {{ ns.ziel }}
+            data:
+              message: >-
+                {%- set tage = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'] -%}
+                {%- set monate = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'] -%}
+                {%- set ns = namespace(teile=[]) -%}
+                {%- for start, gruppe in termine['calendar.mullabfuhr'].events | groupby('start') -%}
+                  {%- set tag = start | as_datetime -%}
+                  {%- set abstand = (tag.date() - now().date()).days -%}
+                  {%- set wann = ['Heute', 'Morgen'][abstand] if abstand in [0, 1]
+                                 else tage[tag.weekday()] ~ ', ' ~ tag.day ~ '. ' ~ monate[tag.month - 1] -%}
+                  {%- set ns.teile = ns.teile + [wann ~ ': ' ~ gruppe | map(attribute='summary') | unique | join(' und ') ~ '.'] -%}
+                {%- endfor -%}
+                {{ 'Abholungen in den nächsten 7 Tagen. ' ~ ns.teile | join(' ') if ns.teile
+                   else 'In den nächsten 7 Tagen wird kein Müll abgeholt.' }}
 
     automation:
       - id: muellabfuhr_alexa_vorabend

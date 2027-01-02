@@ -90,6 +90,11 @@ sends notifications and has no voice backend, so opening it by voice fails.
 
 To test, run `script.muellabfuhr_alexa_melden` with `datum` set to a pickup day.
 
+`script.abfallkalender_ansagen` reads out the pickups for today and the next 7
+days on the Echo that heard the latest voice command. Alexa sees it as the scene
+"Abfallkalender". A routine in the Alexa app, with "Abfallkalender" as the
+phrase and that scene as the action, starts it.
+
 ## Shelly VLAN 20 migration
 
 [`scripts/migrate_shelly_wifi.py`](scripts/migrate_shelly_wifi.py) discovers
