@@ -72,11 +72,6 @@ spec:
               value: "X-Real-IP"
             - name: SIGNUPS_ALLOWED
               value: "false"
-            - name: ADMIN_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: vaultwarden-credentials
-                  key: ADMIN_TOKEN
             - name: DATA_FOLDER
               value: "/data"
           volumeMounts:

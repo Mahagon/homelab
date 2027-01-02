@@ -451,7 +451,7 @@ resolves to the node through ExternalDNS. Remove an older UniFi host override
 for it if one exists.
 
 Vaultwarden needs no override either: `vault.<your-domain>` already resolves to the
-node through ExternalDNS, so the web vault, Bitwarden sync, and `/admin` work
+node through ExternalDNS, so the web vault and Bitwarden sync work
 only on the LAN or through the UniFi VPN.
 
 Jellyfin needs no override: `jellyfin.<your-domain>` already resolves to the
