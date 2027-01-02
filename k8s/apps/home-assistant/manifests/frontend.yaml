@@ -847,12 +847,6 @@ data:
                     color: "#f4b400"
                 grid_options:
                   columns: full
-              - type: calendar
-                initial_view: dayGridMonth
-                entities:
-                  - calendar.mullabfuhr
-                grid_options:
-                  columns: full
           - type: grid
             cards:
               - type: heading
