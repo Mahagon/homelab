@@ -469,8 +469,9 @@ data:
       # Echo that heard the latest voice command.
       abfallkalender_ansagen:
         alias: Abfallkalender ansagen
-        mode: single
+        mode: restart
         variables:
+          start: "{{ (utcnow() - timedelta(seconds=5)).isoformat() }}"
           echos:
             event.wohnzimmer_wohnzimmer_echo_sprachereignis: notify.daniels_echo_sprechen
             event.buro_privat_buro_privat_echo_dot_sprachereignis: notify.daniels_echo_dot_sprechen
@@ -485,18 +486,28 @@ data:
               duration:
                 days: 8
             response_variable: termine
-          # The voice event can arrive after Alexa has started the script.
+          # Amazon reports the voice command about 4 s after starting the
+          # script. Without a match the latest Echo answers.
           - wait_template: >-
-              {{ echos | map('states') | map('as_datetime', none) | select
-                 | select('gt', now() - timedelta(seconds=15)) | list | count > 0 }}
-            timeout: 3
+              {%- set ns = namespace(da=false) -%}
+              {%- for ereignis in echos -%}
+                {%- set zeit = states(ereignis) | as_datetime(none) -%}
+                {%- if zeit and zeit > start | as_datetime
+                       and 'abfallkalender' in (state_attr(ereignis, 'voice_command') or '') | lower -%}
+                  {%- set ns.da = true -%}
+                {%- endif -%}
+              {%- endfor -%}
+              {{ ns.da }}
+            timeout: 12
           - action: notify.send_message
             target:
               entity_id: >-
                 {%- set ns = namespace(ziel='notify.daniels_echo_sprechen', zeit=none) -%}
                 {%- for ereignis, ziel in echos.items() -%}
                   {%- set zeit = states(ereignis) | as_datetime(none) -%}
-                  {%- if zeit and (ns.zeit is none or zeit > ns.zeit) -%}
+                  {%- if zeit and (ns.zeit is none or zeit > ns.zeit)
+                         and (not wait.completed
+                              or 'abfallkalender' in (state_attr(ereignis, 'voice_command') or '') | lower) -%}
                     {%- set ns.ziel = ziel -%}
                     {%- set ns.zeit = zeit -%}
                   {%- endif -%}
