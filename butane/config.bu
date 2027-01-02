@@ -19,7 +19,8 @@ passwd:
 #               └─ /var/lib/homelab  fast PVs (PostgreSQL, Redis, config volumes)
 #   /dev/sdb = 4TB HDD   (data storage)
 #               └─ /var/mnt/data     bulk PVs (media, documents)
-#   /dev/sdc = 4TB USB   (backup drive)
+#   4TB USB drive, found by its ext4 label "Backup" and allowed to be missing
+#               └─ /var/mnt/backup   restic repository
 
 storage:
   filesystems:
@@ -28,11 +29,8 @@ storage:
       format: ext4
       wipe_filesystem: false
       with_mount_unit: true
-    - path: /var/mnt/backup
-      device: /dev/sdc1
-      format: ext4
-      wipe_filesystem: false
-      with_mount_unit: true
+    # The USB backup drive is not listed here: Ignition and the mount unit Butane
+    # generates both require the disk. See var-mnt-backup.mount below.
 
   files:
     # --- Static hostname (prevents dynamic IPv6-based hostname from DHCP) ---
@@ -46,10 +44,10 @@ storage:
       mode: 0644
       contents:
         inline: |
-          # Start the systemd mount unit when /dev/sdc1 is connected
-          ACTION=="add", KERNEL=="sdc1", TAG+="systemd", ENV{SYSTEMD_WANTS}="var-mnt-backup.mount"
+          # Start the systemd mount unit when the backup drive is connected
+          ACTION=="add", SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="Backup", TAG+="systemd", ENV{SYSTEMD_WANTS}="var-mnt-backup.mount"
           # Stop (unmount) when disconnected
-          ACTION=="remove", KERNEL=="sdc1", RUN+="/usr/bin/systemctl stop var-mnt-backup.mount"
+          ACTION=="remove", SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="Backup", RUN+="/usr/bin/systemctl stop var-mnt-backup.mount"
 
     # --- Network bonding (enp1s0 + enp2s0 → bond0, active-backup) ------
     - path: /etc/NetworkManager/system-connections/bond0.nmconnection
@@ -335,15 +333,24 @@ systemd:
         [Install]
         WantedBy=multi-user.target
 
-    # Backup USB drive - optional, don't block boot if unplugged
+    # Backup USB drive - optional. WantedBy (not RequiredBy) plus nofail, which
+    # drops the ordering before local-fs.target, let the server boot without it.
     - name: var-mnt-backup.mount
-      dropins:
-        - name: 10-nofail.conf
-          contents: |
-            [Unit]
-            After=dev-sdc1.device
-            [Mount]
-            Options=nofail,x-systemd.device-timeout=5s
+      enabled: true
+      contents: |
+        [Unit]
+        Description=USB backup drive
+        Requires=systemd-fsck@dev-disk-by\x2dlabel-Backup.service
+        After=systemd-fsck@dev-disk-by\x2dlabel-Backup.service
+
+        [Mount]
+        What=/dev/disk/by-label/Backup
+        Where=/var/mnt/backup
+        Type=ext4
+        Options=nofail
+
+        [Install]
+        WantedBy=local-fs.target
 
     # Weekly K3s patch update
     - name: update-k3s.service
