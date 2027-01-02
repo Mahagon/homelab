@@ -48,6 +48,17 @@ spec:
               args:
                 - |
                   set -eu
+                  # A new pod's address reaches the PostgreSQL NetworkPolicy with a short
+                  # delay; until then connections are refused.
+                  tries=0
+                  until pg_isready -q -h postgresql.postgresql.svc.cluster.local -t 3; do
+                    tries=$((tries + 1))
+                    if [ "$tries" -ge 30 ]; then
+                      echo "==> PostgreSQL is not reachable; aborting." >&2
+                      exit 1
+                    fi
+                    sleep 2
+                  done
                   echo "==> Dumping PostgreSQL databases..."
                   PGPASSWORD="$PG_PASSWORD" pg_dumpall \
                     -h postgresql.postgresql.svc.cluster.local \
